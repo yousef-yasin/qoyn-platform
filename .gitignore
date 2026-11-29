@@ -1,7 +1,57 @@
+# ==========================================================
+# QOYN platform monorepo
+#   utbn-web/      -> Frontend (PHP/HTML/CSS/JS)
+#   utbn-backend/  -> Backend (PHP API + Python AI service)
+# Each project also keeps its own .gitignore inside its folder.
+# ==========================================================
+
+# ---- Secrets / environment (never commit) ----
 .env
-cache/
-uploads/
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+id_rsa*
+credentials.json
+
+# ---- Python ----
+.venv/
+venv/
 __pycache__/
-*.zip
+*.pyc
+
+# ---- Node / PHP dependencies ----
 node_modules/
 vendor/
+
+# ---- Backend runtime data (user uploads, caches, generated AI data) ----
+utbn-backend/uploads/
+utbn-backend/cache/
+utbn-backend/_ai_shots/
+utbn-backend/ai-service/chroma_db/
+*.joblib
+
+# ---- Full database dumps (contain user data / password hashes) ----
+# schema.sql, seed.sql and db/migrations/*.sql are source files and ARE tracked.
+utbn-backend/db/utbn_db*.sql
+utbn-web/uploads/utbn_db*.sql
+*.sql.bak
+*.BAK
+
+# ---- Local debug artifacts ----
+utbn-backend/api/__debug.txt
+utbn-backend/api/debug_env.php
+*_tmp_test_session.php
+*.log
+
+# ---- Archives / large media ----
+*.zip
+*.mp4
+
+# ---- IDE / OS / tooling ----
+.claude/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

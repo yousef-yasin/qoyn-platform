@@ -1,0 +1,316 @@
+{
+ "baseline": {
+  "kwh": 4500.0,
+  "energy_jod": 306.22,
+  "peak_kwh": 933.5,
+  "changeovers": 8,
+  "scrap_kg": 200,
+  "scrap_jod": 240.0,
+  "total_jod": 546.22,
+  "late_orders": 0,
+  "makespan_h": 34.25
+ },
+ "optifact": {
+  "kwh": 4290.0,
+  "energy_jod": 268.77,
+  "peak_kwh": 56.1,
+  "changeovers": 1,
+  "scrap_kg": 25,
+  "scrap_jod": 30.0,
+  "total_jod": 298.77,
+  "late_orders": 0,
+  "makespan_h": 41.25
+ },
+ "solver": {
+  "stage1": "OPTIMAL",
+  "stage2": "OPTIMAL",
+  "stage1_obj_jod": 298.768,
+  "stage1_bound_jod": 298.768
+ },
+ "validation_errors": [],
+ "baseline_validation": [],
+ "opt_ops": [
+  {
+   "order": "O1",
+   "machine": "M1",
+   "start": 16,
+   "end": 32,
+   "kwh": 408.0
+  },
+  {
+   "order": "O1",
+   "machine": "M3",
+   "start": 32,
+   "end": 45,
+   "kwh": 72.0
+  },
+  {
+   "order": "O2",
+   "machine": "M2",
+   "start": 28,
+   "end": 43,
+   "kwh": 396.00000000000006
+  },
+  {
+   "order": "O2",
+   "machine": "M3",
+   "start": 45,
+   "end": 55,
+   "kwh": 54.0
+  },
+  {
+   "order": "O3",
+   "machine": "M1",
+   "start": 48,
+   "end": 68,
+   "kwh": 510.0
+  },
+  {
+   "order": "O3",
+   "machine": "M3",
+   "start": 92,
+   "end": 108,
+   "kwh": 90.0
+  },
+  {
+   "order": "O4",
+   "machine": "M1",
+   "start": 110,
+   "end": 124,
+   "kwh": 357.0
+  },
+  {
+   "order": "O4",
+   "machine": "M3",
+   "start": 124,
+   "end": 136,
+   "kwh": 63.0
+  },
+  {
+   "order": "O5",
+   "machine": "M2",
+   "start": 43,
+   "end": 55,
+   "kwh": 330.0
+  },
+  {
+   "order": "O5",
+   "machine": "M3",
+   "start": 55,
+   "end": 63,
+   "kwh": 45.0
+  },
+  {
+   "order": "O6",
+   "machine": "M1",
+   "start": 90,
+   "end": 108,
+   "kwh": 459.0
+  },
+  {
+   "order": "O6",
+   "machine": "M3",
+   "start": 109,
+   "end": 124,
+   "kwh": 81.0
+  },
+  {
+   "order": "O7",
+   "machine": "M1",
+   "start": 124,
+   "end": 136,
+   "kwh": 306.0
+  },
+  {
+   "order": "O7",
+   "machine": "M3",
+   "start": 136,
+   "end": 146,
+   "kwh": 54.0
+  },
+  {
+   "order": "O8",
+   "machine": "M2",
+   "start": 125,
+   "end": 142,
+   "kwh": 462.00000000000006
+  },
+  {
+   "order": "O8",
+   "machine": "M3",
+   "start": 146,
+   "end": 158,
+   "kwh": 63.0
+  },
+  {
+   "order": "O9",
+   "machine": "M1",
+   "start": 1,
+   "end": 11,
+   "kwh": 255.0
+  },
+  {
+   "order": "O9",
+   "machine": "M3",
+   "start": 23,
+   "end": 31,
+   "kwh": 45.0
+  },
+  {
+   "order": "O10",
+   "machine": "M1",
+   "start": 138,
+   "end": 146,
+   "kwh": 204.0
+  },
+  {
+   "order": "O10",
+   "machine": "M3",
+   "start": 158,
+   "end": 165,
+   "kwh": 36.0
+  }
+ ],
+ "base_ops": [
+  {
+   "order": "O1",
+   "machine": "M1",
+   "start": 0,
+   "end": 16,
+   "kwh": 408.0
+  },
+  {
+   "order": "O1",
+   "machine": "M3",
+   "start": 16,
+   "end": 29,
+   "kwh": 72.0
+  },
+  {
+   "order": "O2",
+   "machine": "M2",
+   "start": 0,
+   "end": 15,
+   "kwh": 396.00000000000006
+  },
+  {
+   "order": "O2",
+   "machine": "M3",
+   "start": 29,
+   "end": 39,
+   "kwh": 54.0
+  },
+  {
+   "order": "O3",
+   "machine": "M2",
+   "start": 17,
+   "end": 41,
+   "kwh": 660.0
+  },
+  {
+   "order": "O3",
+   "machine": "M3",
+   "start": 41,
+   "end": 57,
+   "kwh": 90.0
+  },
+  {
+   "order": "O4",
+   "machine": "M1",
+   "start": 74,
+   "end": 88,
+   "kwh": 357.0
+  },
+  {
+   "order": "O4",
+   "machine": "M3",
+   "start": 88,
+   "end": 100,
+   "kwh": 63.0
+  },
+  {
+   "order": "O5",
+   "machine": "M2",
+   "start": 43,
+   "end": 55,
+   "kwh": 330.0
+  },
+  {
+   "order": "O5",
+   "machine": "M3",
+   "start": 57,
+   "end": 65,
+   "kwh": 45.0
+  },
+  {
+   "order": "O6",
+   "machine": "M1",
+   "start": 50,
+   "end": 68,
+   "kwh": 459.0
+  },
+  {
+   "order": "O6",
+   "machine": "M3",
+   "start": 68,
+   "end": 83,
+   "kwh": 81.0
+  },
+  {
+   "order": "O7",
+   "machine": "M2",
+   "start": 74,
+   "end": 89,
+   "kwh": 396.00000000000006
+  },
+  {
+   "order": "O7",
+   "machine": "M3",
+   "start": 100,
+   "end": 110,
+   "kwh": 54.0
+  },
+  {
+   "order": "O8",
+   "machine": "M1",
+   "start": 90,
+   "end": 104,
+   "kwh": 357.0
+  },
+  {
+   "order": "O8",
+   "machine": "M3",
+   "start": 110,
+   "end": 122,
+   "kwh": 63.0
+  },
+  {
+   "order": "O9",
+   "machine": "M2",
+   "start": 57,
+   "end": 69,
+   "kwh": 330.0
+  },
+  {
+   "order": "O9",
+   "machine": "M3",
+   "start": 122,
+   "end": 130,
+   "kwh": 45.0
+  },
+  {
+   "order": "O10",
+   "machine": "M1",
+   "start": 106,
+   "end": 114,
+   "kwh": 204.0
+  },
+  {
+   "order": "O10",
+   "machine": "M3",
+   "start": 130,
+   "end": 137,
+   "kwh": 36.0
+  }
+ ]
+}

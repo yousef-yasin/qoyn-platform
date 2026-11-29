@@ -189,16 +189,22 @@ Reports & Analytics Dashboard
 
 # 📂 Project Structure
 
+This repository contains **two separate projects** (frontend and backend of the same platform). Their files are kept apart, each with its own README and `.gitignore`.
+
 ```text
 qoyn-platform/
 │
-├── frontend/
-├── backend/
-├── database/
-├── assets/
+├── utbn-web/        # Frontend — pages for students, companies and admins (PHP, HTML, CSS, JavaScript)
+├── utbn-backend/    # Backend — JSON API (PHP), Python AI service, database schema & migrations
+├── assets/          # Images used by this README
 ├── README.md
 └── .gitignore
 ```
+
+| Project | Folder | Documentation |
+|---|---|---|
+| Frontend | [`utbn-web/`](utbn-web/) | [`utbn-web/README.md`](utbn-web/README.md) |
+| Backend | [`utbn-backend/`](utbn-backend/) | [`utbn-backend/README.md`](utbn-backend/README.md) |
 
 ---
 
@@ -210,17 +216,49 @@ qoyn-platform/
 git clone https://github.com/yousef-yasin/qoyn-platform.git
 ```
 
-## Run Frontend
+## Place the projects in the web root
 
-Place the frontend inside the XAMPP `htdocs` folder.
+The frontend calls the backend at the absolute path `/utbn-backend/api`, and pages are served from `/utbn-web/`. Both folders must therefore sit **directly** under the web server root (for example XAMPP `htdocs`), side by side:
 
-## Run Backend
+```text
+htdocs/
+├── utbn-web/
+└── utbn-backend/
+```
 
-Start PHP server and FastAPI AI services.
+Copy (or symlink) `utbn-web/` and `utbn-backend/` from the clone into `htdocs/`.
 
-## Database Setup
+## Backend setup
 
-Import database files from the `database` folder using phpMyAdmin.
+Prerequisites: PHP 8+ with the MySQL extension (developed on XAMPP/Windows), a MySQL server, Python 3.10 for the AI service, and optionally a running Judge0 stack.
+
+1. Create a database and import the schema:
+   ```bash
+   mysql -u <user> -p <database> < utbn-backend/db/schema.sql
+   mysql -u <user> -p <database> < utbn-backend/db/seed.sql
+   ```
+   Apply the files under `utbn-backend/db/migrations/` in order if your schema predates them.
+2. Create `utbn-backend/.env` with the variables listed in [`utbn-backend/README.md` → Environment Configuration](utbn-backend/README.md#environment-configuration). `.env` is never committed.
+3. Install the AI-service dependencies:
+   ```bash
+   cd utbn-backend/ai-service
+   pip install -r requirements.txt
+   ```
+
+## Run
+
+1. Start Apache and MySQL (e.g. via XAMPP).
+2. Start the AI service:
+   ```bash
+   cd utbn-backend/ai-service
+   uvicorn app:app --host 127.0.0.1 --port 5006
+   ```
+3. Ollama must be running locally with `llama3.2:3b` pulled for Phase 2/3 generation and grading. Judge0 is optional.
+4. Open `http://localhost/utbn-web/index.php`.
+
+The frontend has no build step (no `npm install` / `composer install`). See each project's README for full details.
+
+> Not included in this repository: user uploads, full database dumps, `.env` files, Python virtual environments, and trained model files (`*.joblib`). These stay local.
 
 ---
 

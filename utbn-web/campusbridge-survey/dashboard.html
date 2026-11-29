@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>نتائج استبيان CampusBridge</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/survey.css">
+</head>
+<body>
+  <a class="skip" href="#main">تخطَّ إلى المحتوى</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="index.html">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 18c3-6 6-9 9-9s6 3 9 9"/><path d="M3 18h18"/><path d="M8 18v-5M12 18V9M16 18v-5"/></svg>
+        </span>
+        <span>CampusBridge<small>لوحة نتائج الاستبيان</small></span>
+      </a>
+      <nav aria-label="روابط">
+        <a class="tool-btn" href="index.html">فتح الاستبيان</a>
+        <a class="tool-btn" href="docs/CampusBridge_Survey_Questions.pdf">PDF الأسئلة</a>
+        <a class="tool-btn" href="docs/CampusBridge_Sources_and_Assumptions.pdf">المصادر والافتراضات</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="wrap-wide">
+    <h1>لوحة نتائج الاستبيان</h1>
+    <p class="notice warn" id="synthNotice" role="note"><b>تنبيه:</b> البيانات الافتراضية المعروضة هنا <b>اصطناعية</b> (200 استجابة مولّدة برمجياً لمحاكاة الاستبيان واختبار المشروع)، وليست إجابات حقيقية من طلاب، ولا تمثل نتائج دراسة ميدانية. بُنيت أنماطها على دراسات منشورة موضحة في ملف المصادر والافتراضات.</p>
+
+    <div class="filters" role="group" aria-label="عوامل التصفية">
+      <label>مصدر البيانات
+        <select id="fSource">
+          <option value="synthetic">اصطناعية (200)</option>
+          <option value="real">حقيقية (من الاستبيان)</option>
+          <option value="all">الكل</option>
+        </select>
+      </label>
+      <label>الفئة الفرعية
+        <select id="fSeverity">
+          <option value="all">الكل</option>
+          <option value="deaf">أصم</option>
+          <option value="hoh">ضعيف سمع</option>
+          <option value="blind">كفيف</option>
+          <option value="low_vision">ضعيف بصر</option>
+        </select>
+      </label>
+      <span class="spacer"></span>
+      <label class="tool-btn" for="fImport" style="cursor:pointer">استيراد CSV</label>
+      <input type="file" id="fImport" accept=".csv,text/csv" class="sr-only">
+      <button type="button" class="tool-btn" id="exportCsv">تصدير CSV</button>
+      <button type="button" class="tool-btn" id="printBtn">طباعة / PDF</button>
+    </div>
+    <p class="muted" id="srcInfo" role="status" style="margin:8px 2px 0"></p>
+
+    <div id="dash"></div>
+  </main>
+  <div class="tooltip" id="tip" role="tooltip"></div>
+
+  <script src="js/questions.js"></script>
+  <script src="js/core.js"></script>
+  <script src="data/synthetic_responses.js"></script>
+  <script src="js/dashboard.js"></script>
+</body>
+</html>

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>architecture</title>
+<style>
+  html,body{margin:0;background:#fff;}
+  body{font-family:"Segoe UI",Arial,sans-serif;width:1000px;padding:12px 16px;box-sizing:border-box;color:#111;}
+  .lane{display:flex;align-items:stretch;gap:12px;}
+  .lbl{width:130px;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:14px;font-weight:700;color:#1B2A6B;text-align:center;border-right:3px solid #1B2A6B;padding-right:8px;}
+  .lbl span{font-weight:400;font-size:12px;}
+  .items{flex:1;display:flex;gap:8px;}
+  .c{flex:1;border:2px solid #1B2A6B;border-radius:9px;padding:7px 6px;text-align:center;font-size:13.5px;font-weight:700;background:#fff;}
+  .c small{display:block;font-weight:400;font-size:11.5px;color:#444;margin-top:3px;}
+  .plat{background:#1B2A6B;color:#fff;} .plat small{color:#DDE3F5;}
+  .agent{background:#EAF0FB;}
+  .orch{background:#1B2A6B;color:#fff;flex:1.2;} .orch small{color:#DDE3F5;}
+  .tool{background:#F4F4F4;border-color:#555;}
+  .solver{background:#F4F4F4;border-color:#555;border-width:3px;}
+  .act{background:#E3F4EA;border-color:#1E7A4C;}
+  .gate{margin:7px 0 7px 142px;background:#FFF1D6;border:2px solid #B7791F;border-radius:9px;padding:6px 10px;text-align:center;font-size:13.5px;color:#7A4E0C;font-weight:700;}
+  .v{margin:3px 0 3px 142px;text-align:center;color:#1B2A6B;font-size:18px;line-height:1;}
+  .note{margin:6px 0 0 142px;font-size:12px;color:#444;text-align:center;}
+</style></head><body>
+<div class="lane"><div class="lbl">Users &amp; data</div><div class="items">
+  <div class="c">Production planner<small>sets goal, reviews, approves</small></div>
+  <div class="c">Production manager<small>co-approves delivery changes</small></div>
+  <div class="c">Factory files &amp; events<small>CSV/XLSX, ERP export, delays, breakdowns</small></div>
+</div></div>
+<div class="v">▼ ▲</div>
+<div class="lane"><div class="lbl">OPTIFACT platform</div><div class="items">
+  <div class="c plat">Web app (React) + API (FastAPI) + unified factory data model (PostgreSQL)<small>machines · routes · orders · materials · maintenance · crew · tariffs · audit &amp; execution log</small></div>
+</div></div>
+<div class="v">▼ ▲</div>
+<div class="lane"><div class="lbl">AI agents<span>LLM, typed outputs</span></div><div class="items">
+  <div class="c orch">Orchestrator<small>plans, delegates, replans</small></div>
+  <div class="c agent">Data intelligence<small>ingest &amp; validate</small></div>
+  <div class="c agent">Production<small>routes, rates</small></div>
+  <div class="c agent">Resource &amp; energy<small>crew, kWh, tariff</small></div>
+  <div class="c agent">Supply &amp; demand<small>arrivals, risks</small></div>
+  <div class="c agent">OR modelling<small>model spec</small></div>
+  <div class="c agent">Decision validation<small>reviews checks</small></div>
+</div></div>
+<div class="v">▼ ▲</div>
+<div class="lane"><div class="lbl">Deterministic tools<span>no LLM</span></div><div class="items">
+  <div class="c tool">T1 File parser<small>clean tables + quality report</small></div>
+  <div class="c tool">T2 Factory DB<small>SQL read / write</small></div>
+  <div class="c solver">T3 OR-Tools CP-SAT<small>plan + status + bound</small></div>
+  <div class="c tool">T4 Constraint checker<small>pass / violations</small></div>
+  <div class="c tool">T5 Docs &amp; email<small>work orders, SMTP</small></div>
+</div></div>
+<div class="gate">✋ Human approval gate: nothing is written as RELEASED, no work order or e-mail is sent until the planner approves the one selected plan</div>
+<div class="lane"><div class="lbl">Execution &amp; learning</div><div class="items">
+  <div class="c act">Released schedule<small>planning DB status = RELEASED</small></div>
+  <div class="c act">Work orders &amp; notices<small>PDF/XLSX per machine, e-mail to supervisors</small></div>
+  <div class="c act">Predicted vs actual<small>kWh, output, scrap per order → parameter updates</small></div>
+</div></div>
+<div class="note">Never: machine / PLC / SCADA commands · supplier purchase orders (drafts only) · overriding maintenance, safety or quality rules</div>
+</body></html>

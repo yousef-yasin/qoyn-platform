@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>workflow</title>
+<style>
+  html,body{margin:0;background:#fff;}
+  body{font-family:"Segoe UI",Arial,sans-serif;width:1000px;padding:14px 16px 10px;box-sizing:border-box;color:#111;}
+  .row{display:flex;align-items:stretch;}
+  .box{flex:1;border:2px solid #1B2A6B;border-radius:10px;padding:8px 9px 7px;min-height:88px;box-sizing:border-box;}
+  .arrow{width:34px;display:flex;align-items:center;justify-content:center;color:#1B2A6B;font-size:26px;font-weight:700;}
+  .n{display:inline-block;min-width:22px;height:22px;line-height:22px;border-radius:11px;background:#1B2A6B;color:#fff;font-size:13px;font-weight:700;text-align:center;margin-right:6px;}
+  .t{font-size:15px;font-weight:700;line-height:1.3;}
+  .s{font-size:12.5px;color:#333;margin-top:5px;line-height:1.35;}
+  .s b{color:#1B2A6B;}
+  .in{background:#1B2A6B;color:#fff;} .in .s{color:#E6EAF7;} .in .s b{color:#fff;} .in .n{background:#fff;color:#1B2A6B;}
+  .ag{background:#EAF0FB;}
+  .tl{background:#F4F4F4;border-color:#555;} .tl .n{background:#555;}
+  .hu{background:#FFF1D6;border-color:#B7791F;} .hu .n{background:#B7791F;}
+  .act{background:#E3F4EA;border-color:#1E7A4C;} .act .n{background:#1E7A4C;}
+  .down{display:flex;color:#1B2A6B;font-size:24px;font-weight:700;height:28px;align-items:center;}
+  .loop{margin-top:9px;border:1.6px dashed #1B2A6B;border-radius:8px;padding:6px 10px;font-size:13px;color:#1B2A6B;}
+  .legend{display:flex;gap:16px;justify-content:center;margin-top:9px;font-size:12.5px;color:#333;}
+  .legend i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:5px;border:1.5px solid #1B2A6B;}
+</style></head><body>
+<div class="row">
+  <div class="box in"><div class="t"><span class="n">1</span>Goal or event</div><div class="s">Planner submits a compound goal, or a DB event fires (delay, breakdown, rush order).</div></div>
+  <div class="arrow">►</div>
+  <div class="box ag"><div class="t"><span class="n">2</span>Decompose</div><div class="s">Orchestrator writes its own task plan from the goal and the data state.</div></div>
+  <div class="arrow">►</div>
+  <div class="box ag"><div class="t"><span class="n">3</span>Ingest &amp; validate</div><div class="s">Missing, duplicate, conflicting values.<br><b>Tools:</b> T1 parser, T2 SQL</div></div>
+  <div class="arrow">►</div>
+  <div class="box ag"><div class="t"><span class="n">4</span>Ask if missing</div><div class="s">Blocking gap → question to planner, run paused; else flagged default.</div></div>
+</div>
+<div class="down"><span style="margin-left:calc(87.5% - 12px)">▼</span></div>
+<div class="row" style="flex-direction:row-reverse">
+  <div class="box ag"><div class="t"><span class="n">5</span>Facts &amp; constraints</div><div class="s">Production, energy, supply agents return typed constraints.<br><b>Tool:</b> T2 SQL</div></div>
+  <div class="arrow">◄</div>
+  <div class="box ag"><div class="t"><span class="n">6</span>Build model</div><div class="s">OR agent chooses the formulation and emits a JSON model spec.</div></div>
+  <div class="arrow">◄</div>
+  <div class="box tl"><div class="t"><span class="n">7</span>Solve</div><div class="s">Stage 1 min cost, Stage 2 min kWh.<br><b>Tool:</b> T3 CP-SAT → plan + status</div></div>
+  <div class="arrow">◄</div>
+  <div class="box tl"><div class="t"><span class="n">8</span>Validate</div><div class="s">Independent re-check of every hard constraint.<br><b>Tool:</b> T4 checker</div></div>
+</div>
+<div class="down"><span style="margin-left:12px">▼</span></div>
+<div class="row">
+  <div class="box ag"><div class="t"><span class="n">9</span>Explain one plan</div><div class="s">Changes, binding constraints, kWh / JOD / scrap — numbers copied from T3/T4.</div></div>
+  <div class="arrow">►</div>
+  <div class="box hu"><div class="t"><span class="n">10</span>✋ Approve?</div><div class="s">Planner: approve / edit &amp; re-solve / reject — <b>main checkpoint</b></div></div>
+  <div class="arrow">►</div>
+  <div class="box act"><div class="t"><span class="n">11</span>Act</div><div class="s">Release schedule, issue work orders, notify supervisors.<br><b>Tools:</b> T2 write, T5</div></div>
+  <div class="arrow">►</div>
+  <div class="box act"><div class="t"><span class="n">12</span>Measure</div><div class="s">Predicted vs actual per order; deviation &gt; 10% flagged.</div></div>
+</div>
+<div class="loop">↺ <b>Re-planning:</b> if step 8 rejects the plan or step 10 rejects it with a reason, the orchestrator returns to step 5 or 6 with the violated constraint (max 3 cycles, then escalates to the planner). The solver status is reported exactly: OPTIMAL only when proven, otherwise FEASIBLE with its gap.</div>
+<div class="legend"><span><i style="background:#1B2A6B"></i>Input</span><span><i style="background:#EAF0FB"></i>AI agent decision</span><span><i style="background:#F4F4F4;border-color:#555"></i>Deterministic tool / solver</span><span><i style="background:#FFF1D6;border-color:#B7791F"></i>Human approval</span><span><i style="background:#E3F4EA;border-color:#1E7A4C"></i>Real action outside the chat</span></div>
+</body></html>
