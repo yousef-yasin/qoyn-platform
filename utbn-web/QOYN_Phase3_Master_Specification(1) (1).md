@@ -6,7 +6,7 @@ This document is the **single source of truth for QOYN Phase 3**.
 
 It defines exactly what Phase 3 must do, what the company provides, what the AI does, what the students receive, how students collaborate, how GitHub is created and used, how tasks are assigned, how submissions work, how companies review work, how AI assists evaluation, and what is finally shown to the company and students.
 
-**Implementation rule:** Claude/Codex/developers MUST read this document before changing Phase 3. Do not implement isolated screens or endpoints without checking the complete flow described here.
+**Implementation rule:** Developers MUST read this document before changing Phase 3. Do not implement isolated screens or endpoints without checking the complete flow described here.
 
 The goal is not merely to create a task-assignment system. The goal is to create a **company-like project simulation** in which a company provides a real-world project and a student team receives enough context, requirements, documentation, tasks, dependencies, repository structure, acceptance criteria, and evaluation rules to actually build the project collaboratively.
 
@@ -1878,9 +1878,9 @@ The student should NOT feel:
 
 ---
 
-# 62. HOW CLAUDE MUST IMPLEMENT THIS
+# 62. IMPLEMENTATION SEQUENCE
 
-Claude must follow this sequence.
+Implementation must follow this sequence.
 
 ## STEP 1 — AUDIT
 
@@ -2129,9 +2129,9 @@ Phase 3 is considered complete only when:
 
 ---
 
-# 67. IMPLEMENTATION COMMAND TO CLAUDE
+# 67. IMPLEMENTATION INSTRUCTIONS
 
-When this document is provided to Claude, use the following instruction:
+When implementing Phase 3 from this document, follow these instructions:
 
 > Treat `PHASE3_MASTER_SPECIFICATION.md` as the source of truth for the complete QOYN Phase 3 product behavior.
 >
