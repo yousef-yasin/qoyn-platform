@@ -9,6 +9,9 @@ related_files: my_phase3_results.php, phase3_level2.php
 
 Phase 3 is QOYN's most advanced project stage, focused on collaboration, larger challenges, and company-evaluated outcomes.
 
+## How to reach Phase 3
+Complete your profile by choosing a role, then add at least one skill. Once both are in place, Phase 3 opens in the Phases menu and you can be matched to a company project team. No coins or earlier phases are required.
+
 ## Pages
 - `my_phase3_results.php` — shows the student's Phase 3 outcomes: task title, company, role, decision, score, and any partner (company) rating/comment.
 - `phase3_level2.php` — a more interactive, advanced Phase 3 workflow connected to backend endpoints that generate challenges, track the student's current challenge, accept submissions, and return results.

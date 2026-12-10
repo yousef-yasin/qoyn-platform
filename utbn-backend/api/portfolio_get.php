@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . "/../lib/feature_flags.php";
 require_once __DIR__ . '/session_bootstrap.php';
 require_once __DIR__ . '/../config/db.php';
 
@@ -555,7 +556,7 @@ echo json_encode([
     "verified_skills"     => $verifiedSkillsCount,
     "ai_average_score"    => $aiAverageScore,
     "ai_average_score_n"  => $aiScoreSampleSize,
-    "qoyn_coins"          => $coinsBalance
+    "qoyn_coins"          => qoyne_coins_enabled() ? $coinsBalance : null
   ],
   "projects" => $projects,
   "skills" => $skillsList,

@@ -1039,7 +1039,7 @@ $user_id = (int)$_SESSION["user_id"];
           </h1>
 
           <p class="phase3-desc" data-i18n="phase3_hero_desc">
-            Congratulations! By collecting 20,000 coins, you've proven your abilities and unlocked Phase Three.
+            Congratulations! Your profile and skills are in place, and you've unlocked Phase Three.
             Now it's time to step into the big project, collaborate with others, and turn your knowledge into real impact.
           </p>
 
@@ -1047,8 +1047,8 @@ $user_id = (int)$_SESSION["user_id"];
             <div class="phase3-stat">
               <span class="phase3-stat-icon phase3-stat-icon-coins">★</span>
               <div class="phase3-stat-text">
-                <b>20,000</b>
-                <span>Coins Earned</span>
+                <b data-i18n="phase3_stat_profile_title">Profile &amp; Skills</b>
+                <span data-i18n="phase3_stat_profile_sub">Ready for team projects</span>
               </div>
             </div>
             <div class="phase3-stat-divider"></div>

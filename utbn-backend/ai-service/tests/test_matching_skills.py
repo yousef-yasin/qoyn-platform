@@ -68,6 +68,12 @@ class TestIndependentComponents(unittest.TestCase):
         self.assertEqual(ME.coin_score(student("React, PHP", coins=0)), ME.coin_score(student("", coins=0)))
         self.assertEqual(ME.role_match_score(student("React, PHP"), t), ME.role_match_score(student(""), t))
 
+    def test_coins_do_not_affect_auto_assign_score(self):
+        t = task(["React"])
+        lo, hi = student("React", coins=0), student("React", coins=50000)
+        self.assertEqual(ME.COIN_WEIGHT, 0.0)
+        self.assertEqual(ME.final_student_task_score(lo, t), ME.final_student_task_score(hi, t))
+
     def test_coins_change_only_coin_component(self):
         t = task([{"name": "React"}])
         lo, hi = student("React", coins=0), student("React", coins=25000)

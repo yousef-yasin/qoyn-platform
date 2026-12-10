@@ -1825,24 +1825,11 @@ $avatar_url = qoyn_avatar_url(qoyn_get_avatar_path($conn, $user_id));
           </a>
 
           <div class="phases-menu" id="phasesMenu">
-            <a href="my_project.php" class="phases-item" id="phase2MenuItem" style="display:none;" data-i18n="phase_2_title">Phase 2</a>
             <a href="my_capstone.php" class="phases-item" id="phase3MenuItem" style="display:none;" data-i18n="phase_3_title">Phase 3</a>
 
 
 
             <span class="phases-item empty" id="phasesEmptyItem" style="display:none;" data-i18n="no_opened_phases_yet">No opened phases yet</span>
-          </div>
-        </li>
-
-        <li class="phases-dropdown" id="coursesDropdown">
-          <a href="#" class="phases-trigger" id="coursesTrigger">
-            <span data-i18n="nav_courses">Courses</span>
-            <span class="phases-caret">▲</span>
-          </a>
-
-          <div class="phases-menu" id="coursesMenu">
-            <a href="courses.php" class="phases-item" data-i18n="all_courses">All courses</a>
-            <a href="my_courses.php" class="phases-item" data-i18n="my_courses">My courses</a>
           </div>
         </li>
 
@@ -1871,7 +1858,7 @@ $avatar_url = qoyn_avatar_url(qoyn_get_avatar_path($conn, $user_id));
     <a href="settings.php" class="avatar-menu-item" data-i18n="settings_nav_link">
       Settings
     </a>
-    <a href="student_profile.php" class="avatar-menu-item" data-i18n="achievement">
+    <a href="my_phase3_results.php" class="avatar-menu-item" data-i18n="achievement">
       achievement
     </a>
   </div>
@@ -1880,15 +1867,6 @@ $avatar_url = qoyn_avatar_url(qoyn_get_avatar_path($conn, $user_id));
 
         <div class="nav-monkey-wrap">
 
-    <div class="nav-coin-mini" id="navCoinMini">
-      <span class="nav-coin-mini-icon">
-        <img src="uploads/qoinn.png" alt="coin" onerror="this.style.display='none'">
-      </span>
-
-      <span class="nav-coin-mini-value" id="navCoinMiniValue">0</span>
-
-      <span class="nav-coin-mini-delta" id="navCoinMiniDelta">+0</span>
-    </div>
 
     <img src="uploads/MONKEY.png" alt="QOYN Logo" class="nav-monkey">
 
@@ -1913,29 +1891,15 @@ $avatar_url = qoyn_avatar_url(qoyn_get_avatar_path($conn, $user_id));
             </h1>
 
             <p class="hero-text" data-i18n="hero_text" data-i18n-html="true">
-A smart AI-powered platform that helps students transform their learning, skills, and real achievements into measurable value.
-QOYN connects academic data, courses, projects, and experiences into one personalized journey — guiding students from university to real career opportunities.
+A smart AI-powered platform that helps students turn their skills and real achievements into career opportunities.
+QOYN connects your profile, skills, and experience into one personalized journey — guiding you from university to real team projects with companies.
 
-Through intelligent skill analysis and a value-based reward system, every effort you make is recognized, measured, and rewarded.
+Through intelligent skill analysis, QOYN matches you to the projects where your skills matter most.
             </p>
           </div>
 
           <div class="hero-visual">
             <div class="circle-wrap">
-              <img class="coin coin-right" src="uploads/qoinn.png" alt="" aria-hidden="true" onerror="this.style.display='none'">
-              <img class="coin coin-left" src="uploads/qoinn.png" alt="" aria-hidden="true" onerror="this.style.display='none'">
-              <img class="coin coin-left-top" src="uploads/qoinn.png" alt="" aria-hidden="true" onerror="this.style.display='none'">
-
-              <div class="coins-badge">
-                <div class="coins-ic">
-                  <img src="uploads/qoinn.png" alt="coin" onerror="this.style.display='none'">
-                </div>
-                <div class="coins-txt">
-                  <div class="coins-num">+20,000</div>
-                  <div class="coins-lbl" data-i18n="coins">coins</div>
-                </div>
-              </div>
-
               <div class="circle">
                 <img class="hero-in" src="uploads/PERSON.png" alt="Hero Image" onerror="this.style.display='none'">
               </div>
@@ -1967,21 +1931,20 @@ Through intelligent skill analysis and a value-based reward system, every effort
           <div class="about-canvas">
             <div class="phase phase1">
               <div class="big-num">1</div>
-              <h3 data-i18n="phase_1_title">Phase 1</h3>
-              <h4 data-i18n="phase_1_heading">Learn &amp; Earn Value</h4>
+              <h3 data-i18n="phase_1_title">Step 1</h3>
+              <h4 data-i18n="phase_1_heading">Complete Your Profile</h4>
               <p data-i18n="phase_1_text" data-i18n-html="true">
-                Build in-demand skills through practical, AI-evaluated courses.<br>
-                Earn QOYN Coins based on the quality and impact of what you learn.
+                Tell us about yourself and choose the role you are aiming for, so QOYN understands your goals.
               </p>
             </div>
 
             <div class="phase phase2">
               <div class="big-num">2</div>
-              <h3 data-i18n="phase_2_title">Phase 2</h3>
-              <h4 data-i18n="phase_2_heading">Practice on Real Projects</h4>
+              <h3 data-i18n="phase_2_title">Step 2</h3>
+              <h4 data-i18n="phase_2_heading">Add Your Skills</h4>
               <p data-i18n="phase_2_text">
-Apply your skills to real-world projects and simulations.
-Get evaluated by AI and earn more value through hands-on experience.
+Add your skills yourself or let AI detect them from your CV.
+Your skills decide which projects fit you.
               </p>
             </div>
 
@@ -2017,24 +1980,24 @@ Turn your skills into verified career opportunities before graduation.
           </div>
 
           <p class="about-text" data-i18n="welcome_text" data-i18n-html="true">
-            Build measurable skills through courses, practical projects, and<br>
-            AI-powered evaluation. Track your growth and get career-ready.
+            Complete your profile, add your skills, and join real team projects<br>
+            in Phase 3. Track your growth and get career-ready.
           </p>
 
           <div class="welcome2-cards">
-            <a class="welcome2-card" href="my_courses.php">
+            <a class="welcome2-card" href="index.php">
               <span class="welcome2-icon welcome2-icon-blue">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2V4Z"/>
                   <path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7V4Z"/>
                 </svg>
               </span>
-              <h3 data-i18n="welcome_card1_title">Continue Learning</h3>
-              <p data-i18n="welcome_card1_text" data-i18n-html="true">Pick up where you left off<br>and keep growing.</p>
+              <h3 data-i18n="welcome_card1_title">Complete Your Profile</h3>
+              <p data-i18n="welcome_card1_text" data-i18n-html="true">Choose your role and add<br>your skills to unlock Phase 3.</p>
               <span class="welcome2-arrow">›</span>
             </a>
 
-            <a class="welcome2-card" href="student_profile.php">
+            <a class="welcome2-card" href="my_phase3_results.php">
               <span class="welcome2-icon welcome2-icon-green">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M2 17l7-7 4 4 8-8"/>
@@ -2127,31 +2090,14 @@ Turn your skills into verified career opportunities before graduation.
       </div>
     </section>
 
-    <section id="courses">
-      <div class="container">
-        <h2 class="courses-title" data-i18n="discover_our_courses" data-i18n-html="true">
-          <span class="disc">Discover</span>
-          <span class="rest">Our Courses</span>
-        </h2>
-
-        <div class="partner-viewport it-courses-viewport" id="itViewport" aria-label="IT playlists slider">
-          <div class="partner-track" id="itTrack"></div>
-        </div>
-
-        <div id="itPartnerEmpty" class="muted" style="display:none;margin-top:10px;text-align:center" data-i18n="no_playlists_now">
-          No playlists available right now.
-        </div>
-      </div>
-    </section>
-
     <section id="social" class="footer2-section">
       <div class="container" dir="ltr">
         <div class="footer2-grid">
           <div>
             <div class="footer2-brand"><span class="f2-QOYN">QOYN</span></div>
             <p class="footer2-desc" data-i18n="footer_desc" data-i18n-html="true">
-              QOYN is an AI-powered platform that transforms learning into measurable value.
-              We guide students through structured skill paths, reward achievements with Coins, and connect them to real projects and career opportunities before graduation.
+              QOYN is an AI-powered platform that turns skills into career opportunities.
+              We help students build their profile and skills, and connect them to real team projects and career opportunities before graduation.
             </p>
           </div>
 
@@ -2161,7 +2107,6 @@ Turn your skills into verified career opportunities before graduation.
               <a href="#home" data-i18n="nav_home">Home</a>
               <a href="#about" data-i18n="nav_about">About</a>
               <a href="#partner" data-i18n="partner">Partner</a>
-              <a href="#courses" data-i18n="nav_courses">Courses</a>
             </nav>
           </div>
 
@@ -2307,245 +2252,6 @@ Turn your skills into verified career opportunities before graduation.
     partnerTick();
   </script>
 
-  <script>
-    const IT_MAJORS_ALL = [
-      "ai",
-      "computer science",
-      "cyber",
-      "cyber security",
-      "cybersecurity",
-      "information technology",
-      "it",
-      "software engineering",
-      "data science",
-      "cs",
-      "se"
-    ];
-
-    function normMajor(s){ return String(s||"").trim().toLowerCase(); }
-    function isITMajorText(s){ return IT_MAJORS_ALL.includes(normMajor(s)); }
-
-    function esc(s){
-      return String(s ?? "").replace(/[&<>"']/g, m => ({
-        '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'
-      }[m]));
-    }
-
-    function coverUrlFromPath(p){
-      p = String(p || "").trim();
-      if (!p) return "";
-      if (p.startsWith("http://") || p.startsWith("https://")) return p;
-      p = p.replace(/\\/g, "/");
-      if (p.startsWith("/")) return p;
-      return "/utbn-backend/" + p;
-    }
-
-    async function fetchJSON(url){
-      const r = await fetch(url, { credentials: "include" });
-      return await r.json();
-    }
-
-    function makePartnerStyleCard(p){
-      const card = document.createElement("article");
-      card.className = "partner-card playlist";
-
-      const plid    = (p.playlist_id || p.id || 0);
-      const courseFallback = typeof t === "function" ? t("course") : "Course";
-      const course  = (p.course_name || p.course || p.template_subject || "");
-      const name    = (p.playlist_name || p.name || p.title || course || courseFallback);
-      const partner = (p.partner_name || p.partner_username || p.partner || "");
-
-      const cover = coverUrlFromPath(
-        p.cover_url || p.cover || p.thumbnail || p.cover_path || p.image || p.photo || ""
-      );
-
-      const title = course || name;
-      let categoryLabel =
-        p.category_name ||
-        p.category ||
-        p.course_category ||
-        p.major_text ||
-        p.major ||
-        p.track ||
-        p.specialization ||
-        p.partner_name ||
-        p.partner_username ||
-        courseFallback;
-
-      if (String(categoryLabel).trim().toLowerCase() === String(title).trim().toLowerCase()) {
-        categoryLabel = partner || courseFallback;
-      }
-
-      const rating = p.rating || p.course_rating || "4.8";
-      const reviews = p.reviews || p.review_count || p.rating_count || "1.2k";
-      const difficulty = p.difficulty ?? 100;
-      const students = p.students || p.students_count || p.enrolled_students || p.coin_pool || 2000;
-
-      card.innerHTML = `
-        <div class="course-cover">
-          ${
-            cover
-              ? `<img src="${esc(cover)}" alt="${esc(name)}" class="course-cover-img">`
-              : `<div class="course-cover-fallback"></div>`
-          }
-        </div>
-        <div class="partner-content">
-          <h3 class="partner-name">${esc(title)}</h3>
-          <p class="partner-desc">${esc(categoryLabel)}</p>
-
-          <div class="course-rating">
-            <span class="star">★</span>
-            <span>${esc(rating)} (${esc(reviews)})</span>
-          </div>
-
-          <div class="course-bottom">
-            <span>${esc(difficulty)}%</span>
-            <span class="divider"></span>
-            <span>${esc(students)} ${esc(typeof t === "function" ? t("students") : "Students")}</span>
-          </div>
-        </div>
-      `;
-
-      card.style.cursor = "pointer";
-
-      card.addEventListener("click", function () {
-        if (!plid || plid === 0) {
-          console.log("playlist_id missing:", p);
-          return;
-        }
-
-        window.location.href =
-          "partner_playlist.php?playlist_id=" + encodeURIComponent(plid) +
-          "&course=" + encodeURIComponent(course) +
-          "&playlist=" + encodeURIComponent(name) +
-          "&partner=" + encodeURIComponent(partner);
-      });
-
-      return card;
-    }
-
-    async function loadITPlaylistsHere(){
-      const box = document.getElementById("itTrack");
-      const empty = document.getElementById("itPartnerEmpty");
-      if(!box) return;
-
-      box.innerHTML = "";
-      empty.style.display = "none";
-
-      const mj = await fetchJSON("/utbn-backend/api/get_major.php");
-      const myMajor = normMajor(mj.major_text || "");
-
-      if(!isITMajorText(myMajor)) return;
-
-      const map = new Map();
-      for(const major of IT_MAJORS_ALL){
-        try{
-          const j = await fetchJSON("/utbn-backend/api/student_partner_major_playlists.php?major=" + encodeURIComponent(major));
-          const items = (j && j.ok && Array.isArray(j.items)) ? j.items : [];
-          for(const p of items){
-            const id = String(p.playlist_id || p.id || "");
-            if(id) map.set(id, p);
-          }
-        }catch(e){}
-      }
-
-      const arr = Array.from(map.values());
-      if(arr.length === 0){
-        empty.style.display = "block";
-        return;
-      }
-
-      arr.slice(0, 60).forEach(p => box.appendChild(makePartnerStyleCard(p)));
-      initCoursesAutoScroll();
-    }
-
-    document.addEventListener("DOMContentLoaded", () => {
-      loadITPlaylistsHere().catch(console.error);
-    });
-
-    let coursesRAF = null;
-    let coursesPaused = false;
-
-    function initCoursesAutoScroll(){
-      const viewport = document.getElementById("itViewport");
-      const track = document.getElementById("itTrack");
-      if(!viewport || !track) return;
-
-      if(track.children.length < 2) return;
-
-      if(!track.dataset.duplicated){
-        track.innerHTML = track.innerHTML + track.innerHTML;
-        track.dataset.duplicated = "1";
-      }
-
-      let speed = 0.55;
-
-      function tick(){
-        if(!coursesPaused){
-          viewport.scrollLeft += speed;
-          const half = track.scrollWidth / 2;
-          if(viewport.scrollLeft >= half){
-            viewport.scrollLeft = viewport.scrollLeft - half;
-          }
-        }
-        coursesRAF = requestAnimationFrame(tick);
-      }
-
-      viewport.addEventListener("mouseover", (e) => {
-        const card = e.target.closest(".partner-card");
-        if(card){ coursesPaused = true; }
-      });
-
-      viewport.addEventListener("mouseout", (e) => {
-        const card = e.target.closest(".partner-card");
-        if(card){ coursesPaused = false; }
-      });
-
-      viewport.addEventListener("wheel", (e) => {
-        if(Math.abs(e.deltaY) > Math.abs(e.deltaX)){
-          e.preventDefault();
-          viewport.scrollLeft += e.deltaY;
-        }
-      }, {passive:false});
-
-      let isDrag = false;
-      let startX = 0;
-      let startScrollLeft = 0;
-      viewport.style.cursor = "grab";
-
-      viewport.addEventListener("mousedown", (e) => {
-        isDrag = true;
-        coursesPaused = true;
-        viewport.style.cursor = "grabbing";
-        startX = e.pageX;
-        startScrollLeft = viewport.scrollLeft;
-      });
-
-      window.addEventListener("mouseup", () => {
-        if(!isDrag) return;
-        isDrag = false;
-        coursesPaused = false;
-        viewport.style.cursor = "grab";
-      });
-
-      viewport.addEventListener("mousemove", (e) => {
-        if(!isDrag) return;
-        e.preventDefault();
-        const dx = e.pageX - startX;
-        viewport.scrollLeft = startScrollLeft - dx;
-      });
-
-      viewport.addEventListener("mouseleave", () => {
-        if(!isDrag) return;
-        isDrag = false;
-        coursesPaused = false;
-        viewport.style.cursor = "grab";
-      });
-
-      if(coursesRAF) cancelAnimationFrame(coursesRAF);
-      tick();
-    }
-  </script>
 
   <script>
     async function loadChatUnreadBadge(){
@@ -2744,128 +2450,16 @@ document.addEventListener("click", function(e){
     })();
   </script>
 
-  <script>
-    (function () {
-      const miniWrap  = document.getElementById("navCoinMini");
-      const miniValue = document.getElementById("navCoinMiniValue");
-      const miniDelta = document.getElementById("navCoinMiniDelta");
-
-      if (!miniWrap || !miniValue) return;
-
-      let currentCoins = null;
-
-      function formatCoins(num) {
-        return Number(num || 0).toLocaleString("en-US");
-      }
-
-      function animateMiniValue(from, to, duration = 700) {
-        from = Number(from || 0);
-        to   = Number(to || 0);
-
-        if (from === to) {
-          miniValue.textContent = formatCoins(to);
-          return;
-        }
-
-        const start = performance.now();
-
-        function tick(now) {
-          const progress = Math.min((now - start) / duration, 1);
-          const eased = 1 - Math.pow(1 - progress, 3);
-          const value = Math.round(from + (to - from) * eased);
-          miniValue.textContent = formatCoins(value);
-
-          if (progress < 1) requestAnimationFrame(tick);
-        }
-
-        requestAnimationFrame(tick);
-      }
-
-      function bumpMini() {
-        miniWrap.classList.remove("bump");
-        void miniWrap.offsetWidth;
-        miniWrap.classList.add("bump");
-        setTimeout(() => miniWrap.classList.remove("bump"), 260);
-      }
-
-      function showDelta(diff) {
-        if (!miniDelta || !diff) return;
-        miniDelta.textContent = (diff > 0 ? "+" : "") + formatCoins(diff);
-        miniDelta.classList.add("show");
-
-        clearTimeout(miniDelta._timer);
-        miniDelta._timer = setTimeout(() => {
-          miniDelta.classList.remove("show");
-        }, 2200);
-      }
-
-      async function loadMiniCoins() {
-        try {
-          const res = await fetch("/utbn-backend/api/coins.php", {
-            credentials: "include",
-            cache: "no-store"
-          });
-
-          const data = await res.json();
-          if (!data || !data.ok) return;
-
-          const newCoins = Number(data.coins_total || 0);
-
-          if (currentCoins === null) {
-            currentCoins = newCoins;
-            animateMiniValue(0, newCoins, 850);
-            return;
-          }
-
-          if (newCoins !== currentCoins) {
-            const diff = newCoins - currentCoins;
-            animateMiniValue(currentCoins, newCoins, 650);
-            showDelta(diff);
-            bumpMini();
-            currentCoins = newCoins;
-          } else {
-            miniValue.textContent = formatCoins(newCoins);
-          }
-        } catch (e) {
-          console.error("Mini coins load failed:", e);
-        }
-      }
-
-      document.addEventListener("DOMContentLoaded", function () {
-        loadMiniCoins();
-        setInterval(loadMiniCoins, 10000);
-      });
-    })();
-  </script>
 
   <script>
-    function updatePhasesDropdown(total){
-      const phase2MenuItem = document.getElementById("phase2MenuItem");
+    // Journey: complete profile -> add skills -> Phase 3. Phase 3 shows once
+    // the backend says the student is eligible (role + at least one skill);
+    // coins and Phase 2 are retired.
+    function updatePhasesDropdown(eligible){
       const phase3MenuItem = document.getElementById("phase3MenuItem");
       const phasesEmptyItem = document.getElementById("phasesEmptyItem");
-
-      let visibleCount = 0;
-
-      if (phase2MenuItem) {
-        phase2MenuItem.style.display = total >= 10000 ? "block" : "none";
-        if (total >= 10000) visibleCount++;
-      }
-
-      if (phase3MenuItem) {
-        phase3MenuItem.style.display = total >= 20000 ? "block" : "none";
-        if (total >= 20000) visibleCount++;
-      }
-
-      const level2Items = document.querySelectorAll("#phasesMenu .phases-item:not(.empty)");
-      let actualVisible = 0;
-      level2Items.forEach(item => {
-        const style = window.getComputedStyle(item);
-        if (style.display !== "none") actualVisible++;
-      });
-
-      if (phasesEmptyItem) {
-        phasesEmptyItem.style.display = actualVisible > 0 ? "none" : "block";
-      }
+      if (phase3MenuItem) phase3MenuItem.style.display = eligible ? "block" : "none";
+      if (phasesEmptyItem) phasesEmptyItem.style.display = eligible ? "none" : "block";
     }
 
     (function () {
@@ -2899,7 +2493,7 @@ document.addEventListener("click", function(e){
   </script>
 
   <script>
-    async function loadPhasesFromCoins(){
+    async function loadPhase3Eligibility(){
       try{
         const res = await fetch("/utbn-backend/api/coins.php", {
           credentials: "include",
@@ -2907,12 +2501,11 @@ document.addEventListener("click", function(e){
         });
         const data = await res.json();
         if (!data || !data.ok) return;
-        const total = parseInt(data.coins_total || "0", 10);
-        updatePhasesDropdown(total);
+        updatePhasesDropdown(!!data.phase3_eligible);
       }catch(e){}
     }
 
-    document.addEventListener("DOMContentLoaded", loadPhasesFromCoins);
+    document.addEventListener("DOMContentLoaded", loadPhase3Eligibility);
   </script>
 <script>
 document.getElementById("logoutBtn")?.addEventListener("click", async function(e){

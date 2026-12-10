@@ -2246,7 +2246,7 @@ html[dir="rtl"] #coverageCard .coverage-pct::after{
 
         
       </nav>
-      <div class="sidebar-learn-card"><div class="sidebar-learn-icon">👑</div><b data-i18n="sidebar_learn_card4_title" data-i18n-html="true">Keep learning,<br>keep growing</b><p data-i18n="sidebar_learn_card4_desc">Complete courses, earn coins and unlock new opportunities.</p><a href="courses.php" data-i18n="student_ai_results_learn_more">Learn More →</a></div>
+      <div class="sidebar-learn-card"><div class="sidebar-learn-icon">👑</div><b data-i18n="sidebar_learn_card4_title" data-i18n-html="true">Keep learning,<br>keep growing</b><p data-i18n="sidebar_learn_card4_desc">Build your profile, add your skills and unlock Phase 3 team projects.</p><a href="courses.php" data-i18n="student_ai_results_learn_more">Learn More →</a></div>
     </aside>
 
     <!-- RIGHT: Main -->

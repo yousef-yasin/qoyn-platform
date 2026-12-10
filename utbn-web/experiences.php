@@ -39,7 +39,6 @@ if (!isset($_SESSION["user_id"])) { header("Location: login.html"); exit; }
       <div class="navrow">
         <a class="btn ghost" href="index.php" data-i18n="home">الرئيسية</a>
         <button class="btn ghost" type="button" id="toggleUpload" data-i18n="experiences_toggle_upload_btn">إرفاق خبرة (PDF/صورة)</button>
-        <a class="btn primary" href="courses.php" data-i18n="experiences_courses_link">الدورات</a>
         <div class="lang-switch" id="langSwitch" role="tablist" aria-label="Language switcher">
           <span class="lang-switch-thumb" id="langSwitchThumb"></span>
           <button class="lang-option" id="langOptionEn" data-lang="en" type="button" role="tab" aria-selected="true">EN</button>

@@ -485,7 +485,7 @@
               <button class="qoyne-chat-chip" type="button">How do subscriptions work?</button>
               <button class="qoyne-chat-chip" type="button">Explain AI Job Simulator</button>
               <button class="qoyne-chat-chip" type="button">Where are my certificates?</button>
-              <button class="qoyne-chat-chip" type="button">How do I earn coins?</button>
+              <button class="qoyne-chat-chip" type="button">How do I unlock Phase 3?</button>
             </div>
           </div>
         </div>

@@ -8,7 +8,7 @@
 //
 // Host page contract, set BEFORE including this file:
 //   $active_nav  (optional string) one of:
-//     "my_page" | "phase2" | "phase3" | "courses" | "my_courses" | "pricing"
+//     "my_page" | "phase3" | "pricing"
 //     -- leaves nothing marked active if omitted/unrecognized (honest,
 //     never guesses).
 //   $home_href   (optional string) href for the logo + "Home" link.
@@ -18,7 +18,7 @@
 //   $hide_header_items  (optional array) top-level nav item keys to omit
 //     entirely on this page only -- the shared header itself, and every
 //     other page that includes it, is unaffected. Recognized keys:
-//     "my_page" | "phases" | "courses" | "pricing". Anything else is ignored (never errors).
+//     "my_page" | "phases" | "pricing". Anything else is ignored (never errors).
 //
 // Requires the host page to already have a valid logged-in student
 // session (every current caller already checks this itself before
@@ -637,22 +637,8 @@ function __hdr_active(string $key, string $active): string {
               <span class="phases-caret">▲</span>
             </a>
             <div class="phases-menu" id="phasesMenu">
-              <a href="my_project.php" class="phases-item<?php echo __hdr_active("phase2", $active_nav); ?>" id="phase2MenuItem" style="display:none;">Phase 2</a>
               <a href="my_capstone.php" class="phases-item<?php echo __hdr_active("phase3", $active_nav); ?>" id="phase3MenuItem" style="display:none;">Phase 3</a>
-              <span class="phases-item empty" id="phasesEmptyItem" style="display:none;">No opened phases yet</span>
-            </div>
-          </li>
-          <?php endif; ?>
-
-          <?php if (!__hdr_hidden("courses", $hide_header_items)): ?>
-          <li class="phases-dropdown" id="coursesDropdown">
-            <a href="#" class="phases-trigger" id="coursesTrigger">
-              <span data-i18n="nav_courses_dropdown">Courses</span>
-              <span class="phases-caret">▲</span>
-            </a>
-            <div class="phases-menu" id="coursesMenu">
-              <a href="courses.php" class="phases-item<?php echo __hdr_active("courses", $active_nav); ?>" data-i18n="all_courses">All courses</a>
-              <a href="my_courses.php" class="phases-item<?php echo __hdr_active("my_courses", $active_nav); ?>" data-i18n="my_courses">My courses</a>
+              <span class="phases-item empty" id="phasesEmptyItem" style="display:none;" data-i18n="no_opened_phases_yet">Complete your profile and skills to unlock Phase 3</span>
             </div>
           </li>
           <?php endif; ?>
@@ -677,19 +663,11 @@ function __hdr_active(string $key, string $active): string {
           <div class="avatar-menu" id="avatarMenu">
             <a href="job_simulator.php" class="avatar-menu-item" data-i18n="portfolio">portfolio</a>
             <a href="settings.php" class="avatar-menu-item" data-i18n="settings_nav_link">Settings</a>
-            <a href="student_profile.php" class="avatar-menu-item" data-i18n="achievement">achievement</a>
+            <a href="my_phase3_results.php" class="avatar-menu-item" data-i18n="achievement">achievement</a>
           </div>
         </div>
 
         <div class="nav-monkey-wrap">
-          <div class="nav-coin-mini" id="navCoinMini">
-            <span class="nav-coin-mini-icon">
-              <img src="uploads/qoinn.png" alt="coin" onerror="this.style.display='none'">
-            </span>
-            <span class="nav-coin-mini-value" id="navCoinMiniValue">0</span>
-            <span class="nav-coin-mini-delta" id="navCoinMiniDelta">+0</span>
-          </div>
-
           <img src="uploads/MONKEY.png" alt="QOYN Logo" class="nav-monkey">
         </div>
       </div>
@@ -750,85 +728,25 @@ function __hdr_active(string $key, string $active): string {
     });
   }
 
-  function updatePhasesDropdown(total){
-    const phase2MenuItem = document.getElementById("phase2MenuItem");
+  // Journey: complete profile -> add skills -> Phase 3. Phase 3 shows once the
+  // backend says the student is eligible (role + at least one skill); coins
+  // and Phase 2 are retired.
+  function updatePhasesDropdown(eligible){
     const phase3MenuItem = document.getElementById("phase3MenuItem");
     const phasesEmptyItem = document.getElementById("phasesEmptyItem");
-    if (phase2MenuItem) phase2MenuItem.style.display = total >= 10000 ? "block" : "none";
-    if (phase3MenuItem) phase3MenuItem.style.display = total >= 20000 ? "block" : "none";
-    const level2Items = document.querySelectorAll("#phasesMenu .phases-item:not(.empty)");
-    let actualVisible = 0;
-    level2Items.forEach(item => { if (window.getComputedStyle(item).display !== "none") actualVisible++; });
-    if (phasesEmptyItem) phasesEmptyItem.style.display = actualVisible > 0 ? "none" : "block";
+    if (phase3MenuItem) phase3MenuItem.style.display = eligible ? "block" : "none";
+    if (phasesEmptyItem) phasesEmptyItem.style.display = eligible ? "none" : "block";
   }
 
-  async function loadPhasesFromCoins(){
+  async function loadPhase3Eligibility(){
     try{
       const res = await fetch("/utbn-backend/api/coins.php", { credentials: "include", cache: "no-store" });
       const data = await res.json();
       if (!data || !data.ok) return;
-      updatePhasesDropdown(parseInt(data.coins_total || "0", 10));
+      updatePhasesDropdown(!!data.phase3_eligible);
     }catch(e){}
   }
-  loadPhasesFromCoins();
-
-  const miniWrap  = document.getElementById("navCoinMini");
-  const miniValue = document.getElementById("navCoinMiniValue");
-  const miniDelta = document.getElementById("navCoinMiniDelta");
-  if (miniWrap && miniValue) {
-    let currentCoins = null;
-    function formatCoins(num) { return Number(num || 0).toLocaleString("en-US"); }
-    function animateMiniValue(from, to, duration) {
-      duration = duration || 700;
-      from = Number(from || 0); to = Number(to || 0);
-      if (from === to) { miniValue.textContent = formatCoins(to); return; }
-      const start = performance.now();
-      function tick(now) {
-        const progress = Math.min((now - start) / duration, 1);
-        const eased = 1 - Math.pow(1 - progress, 3);
-        miniValue.textContent = formatCoins(Math.round(from + (to - from) * eased));
-        if (progress < 1) requestAnimationFrame(tick);
-      }
-      requestAnimationFrame(tick);
-    }
-    function bumpMini() {
-      miniWrap.classList.remove("bump");
-      void miniWrap.offsetWidth;
-      miniWrap.classList.add("bump");
-      setTimeout(() => miniWrap.classList.remove("bump"), 260);
-    }
-    function showDelta(diff) {
-      if (!miniDelta || !diff) return;
-      miniDelta.textContent = (diff > 0 ? "+" : "") + formatCoins(diff);
-      miniDelta.classList.add("show");
-      clearTimeout(miniDelta._timer);
-      miniDelta._timer = setTimeout(() => { miniDelta.classList.remove("show"); }, 2200);
-    }
-    async function loadMiniCoins() {
-      try {
-        const res = await fetch("/utbn-backend/api/coins.php", { credentials: "include", cache: "no-store" });
-        const data = await res.json();
-        if (!data || !data.ok) return;
-        const newCoins = Number(data.coins_total || 0);
-        if (currentCoins === null) {
-          currentCoins = newCoins;
-          animateMiniValue(0, newCoins, 850);
-          return;
-        }
-        if (newCoins !== currentCoins) {
-          const diff = newCoins - currentCoins;
-          animateMiniValue(currentCoins, newCoins, 650);
-          showDelta(diff);
-          bumpMini();
-          currentCoins = newCoins;
-        } else {
-          miniValue.textContent = formatCoins(newCoins);
-        }
-      } catch (e) {}
-    }
-    loadMiniCoins();
-    setInterval(loadMiniCoins, 10000);
-  }
+  loadPhase3Eligibility();
 
   const langSwitch = document.getElementById("langSwitch");
   const enBtn = document.getElementById("langOptionEn");

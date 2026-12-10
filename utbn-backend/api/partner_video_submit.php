@@ -281,6 +281,10 @@ if ($coin_pool > 0 && $vc > 0) {
   }
 }
 
+require_once __DIR__ . "/../lib/feature_flags.php";
+// Coins retired (QOYN_COINS_ENABLED off): record the activity, award nothing.
+if (!qoyne_coins_enabled()) { $coins_awarded = 0; }
+
 // save reward
 // ملاحظة مهمة:
 // جدول video_rewards عندك (حسب utbn_db.sql) أعمدته: base_coin, quiz_coin, total_coin ...

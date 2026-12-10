@@ -7,6 +7,11 @@ header("Content-Type: application/json; charset=utf-8");
 $user_id = (int)($_SESSION["user_id"] ?? 0);
 if ($user_id <= 0) json_out(["ok"=>false,"error"=>"NO_SESSION"], 401);
 
+// The Phase 1 certificate is earned with coins; while QOYN_COINS_ENABLED is
+// off no new one is issued (existing certificates stay viewable).
+require_once __DIR__ . "/../lib/feature_flags.php";
+if (!qoyne_coins_enabled()) json_out(["ok"=>false,"error"=>"COINS_DISABLED"], 409);
+
 // ---------- DB migration (safe/optional) ----------
 function ensure_certificate_columns(mysqli $conn) {
   $wanted = [

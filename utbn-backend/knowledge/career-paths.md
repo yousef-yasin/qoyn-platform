@@ -11,6 +11,6 @@ QOYN does not have one single dedicated "career path" page. "Career Path" is bot
 
 ## What it actually means on QOYN
 - **As a plan:** "Career Path" is the JOD 10.50/month plan (see Pricing) — QOYN's core, recommended offering, including full career-path enrollment, project-based learning, competency verification and portfolio, and company evaluation.
-- **As a structure:** progressing through a career path in practice means moving through QOYN's phase system — Phase 1 (courses, skill-building, earning coins), Phase 2 (an individual project, `my_project.php`), and Phase 3 (team/advanced project work and results, `my_phase3_results.php`).
+- **As a structure:** progressing through a career path in practice means completing the profile (choosing a role), adding skills, and then Phase 3 team project work and results (`my_capstone.php`, `my_phase3_results.php`).
 
-If a student asks "what career paths does QOYN offer" (e.g. specific tracks like "AI" or "Web Development"), be honest that this documentation does not have a confirmed list of named career tracks — point them to `courses.php` to see what's currently available rather than guessing at track names.
+If a student asks "what career paths does QOYN offer" (e.g. specific tracks like "AI" or "Web Development"), be honest that this documentation does not have a confirmed list of named career tracks — point them to the role choices on `index.php` ("My page") rather than guessing at track names.

@@ -1735,7 +1735,7 @@ class Phase3MatchReq(BaseModel):
 def phase3_match(req: Phase3MatchReq, background_tasks: BackgroundTasks):
     """Assigns students to Phase 3 tasks using the deterministic weighted
     formula in `services/matching_engine.py` (role match 40%, skill
-    overlap 30%, performance 20%, coins 5%, success history 5%) -- **not**
+    overlap 30%, performance 20%, coins 0% -- retired, success history 5%) -- **not**
     an LLM call. Called by `api/phase3/match.php`. The response is always
     the greedy's; QOE shadow mode (services/qoe, off by default) only logs
     a comparison after the response is sent."""

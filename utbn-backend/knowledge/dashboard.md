@@ -12,10 +12,9 @@ related_files: student-dashboard.php
 ## What it does
 - Requires an active student session (`$_SESSION["user_id"]`); redirects to `login.html` if missing.
 - Greets the student using their name/email from the session and shows an avatar built from their initial.
-- Provides top navigation to: Home, My Page, Phases (dropdown), Courses (dropdown: All courses / My courses), AI (dropdown: AI Potential / AI Job Simulator), Pricing, and Logout.
-- Shows a coin balance indicator in the nav.
+- Provides top navigation to: Home, My Page, Phases (dropdown with Phase 3 once the student is eligible), AI (dropdown: AI Potential / AI Job Simulator), Pricing, and Logout.
 - Hosts the QOYNE assistant: both the floating robot button (bottom-right) and an "Ask QOYNE" link open the same slide-out chat panel without leaving the page.
-- Below the hero, the page explains QOYN's phase structure (Phase 1: Learn & Earn Value, Phase 2: Practice on Real Projects, Phase 3: Collaborate & Access Opportunities) and links out to courses.
+- Below the hero, the page explains QOYN's phase structure (1: Complete your profile, 2: Add your skills, 3: Phase 3 -- collaborate on real team projects).
 
 ## When to point a student here
 - They ask "where do I start" or "what's the home page."

@@ -547,6 +547,9 @@ if ($runsOk === false) {
 }
 
 $coin = (int)round($max_coin * $score);
+require_once __DIR__ . "/../lib/feature_flags.php";
+// Coins retired (QOYN_COINS_ENABLED off): record the activity, award nothing.
+if (!qoyne_coins_enabled()) { $coin = 0; }
 
 // ✅ Award ONCE only
 $prev = null;

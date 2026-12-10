@@ -267,7 +267,7 @@ $levelByTaskCode = phase3_compute_dependency_levels($levelInput);
 
 /*
 |--------------------------------------------------------------------------
-| 2) جلب الطلاب المؤهلين فقط (coins > 20000 OR a passed Phase 2 project -- lib/student_progress.php)
+| 2) جلب الطلاب المؤهلين فقط (role + at least one skill -- lib/student_progress.php)
 |--------------------------------------------------------------------------
 | Phase 3.5 (D4, APPROVED): student-signal source reconciled onto Phase 1's
 | evidence-based tables, per PHASE3_MASTER_BLUEPRINT.md §2.4/§12 D4.
@@ -297,6 +297,8 @@ $levelByTaskCode = phase3_compute_dependency_levels($levelInput);
 | safe against the existing GROUP BY u.id + GROUP_CONCAT pattern, no new
 | row-multiplication risk.
 */
+require_once __DIR__ . "/../../lib/feature_flags.php";
+$coinsEnabled = qoyne_coins_enabled();
 $students = [];
 
 $studentsSql = "
@@ -370,7 +372,8 @@ if ($rs) {
         $students[] = [
             "id"                     => (int)$row["student_id"],
             "full_name"              => (string)($row["full_name"] ?? ""),
-            "coins"                  => (int)($row["coins"] ?? 0),
+            // Coins carry no weight in Auto Assign while QOYN_COINS_ENABLED is off.
+            "coins"                  => $coinsEnabled ? (int)($row["coins"] ?? 0) : 0,
             "selected_role_key"      => phase3_normalize_role_key((string)($row["selected_role_key"] ?? "")),
             "selected_path_role_key" => phase3_normalize_role_key((string)($row["selected_path_role_key"] ?? "")),
             "role_score"             => (float)($row["role_score"] ?? 0),

@@ -8,8 +8,8 @@ require_once __DIR__ . "/../utbn-backend/lib/site_content.php";
 // until an admin edits one of these from the Admin Dashboard's
 // "Site Content" tab.
 $qoyneContentDefaults = [
-  "hero_text" => "A smart AI-powered platform that helps students transform their learning, skills, and real achievements into measurable value.\nQOYN connects academic data, courses, projects, and experiences into one personalized journey — guiding students from university to real career opportunities.\n\nThrough intelligent skill analysis and a value-based reward system, every effort you make is recognized, measured, and rewarded.",
-  "footer_desc" => "QOYN is an AI-powered platform that transforms learning into measurable value.\nWe guide students through structured skill paths, reward achievements with Coins, and connect them to real projects and career opportunities before graduation.",
+  "hero_text" => "A smart AI-powered platform that helps students turn their skills and real achievements into career opportunities.\nQOYN connects your profile, skills, and experience into one personalized journey — guiding you from university to real team projects with companies.\n\nThrough intelligent skill analysis, QOYN matches you to the projects where your skills matter most.",
+  "footer_desc" => "QOYN is an AI-powered platform that turns skills into career opportunities.\nWe help students build their profile and skills, and connect them to real team projects and career opportunities before graduation.",
   "footer_bottom_text" => "QOYN is a skill-based learning and career platform powered by AI. © 2026 QOYN.",
 ];
 $qoyneContentOverrides = qoyn_get_content_bulk($conn, array_keys($qoyneContentDefaults));
@@ -1378,31 +1378,15 @@ html[lang="ar"] .how-title-i18n{
 </h1>
 
             <p class="hero-text" data-i18n="hero_text">
-A smart AI-powered platform that helps students transform their learning, skills, and real achievements into measurable value.
-QOYN connects academic data, courses, projects, and experiences into one personalized journey — guiding students from university to real career opportunities.
+A smart AI-powered platform that helps students turn their skills and real achievements into career opportunities.
+QOYN connects your profile, skills, and experience into one personalized journey — guiding you from university to real team projects with companies.
 
-Through intelligent skill analysis and a value-based reward system, every effort you make is recognized, measured, and rewarded.
+Through intelligent skill analysis, QOYN matches you to the projects where your skills matter most.
 </p>
           </div>
 
           <div class="hero-visual">
       <div class="circle-wrap">
-
-  <!-- ✅ Floating coins (3) -->
-  <img class="coin-float coin-right" src="uploads/qoinn.png" alt="" aria-hidden="true" onerror="this.style.display='none'">
-  <img class="coin-float coin-left-top" src="uploads/qoinn.png" alt="" aria-hidden="true" onerror="this.style.display='none'">
-  <img class="coin-float coin-left-bottom" src="uploads/qoinn.png" alt="" aria-hidden="true" onerror="this.style.display='none'">
-
-  <!-- ✅ Oval coins badge -->
-  <div class="coins-badge">
-    <div class="coins-ic">
-      <img src="uploads/qoinn.png" alt="coin" onerror="this.style.display='none'">
-    </div>
-    <div class="coins-txt">
-      <div class="coins-num">+20,000</div>
-      <div class="coins-lbl">coins</div>
-    </div>
-  </div>
 
   <div class="circle">
     <img class="hero-in" src="uploads/PERSON.png" alt="Hero Image">
@@ -1440,21 +1424,19 @@ Through intelligent skill analysis and a value-based reward system, every effort
           <div class="about-canvas">
             <div class="phase phase1">
               <div class="big-num">1</div>
-              <h3 data-i18n="phase_1_title">Phase 1</h3>
-<h4 data-i18n="phase_1_heading">Learn &amp; Earn Value</h4>
+              <h3 data-i18n="phase_1_title">Step 1</h3>
+<h4 data-i18n="phase_1_heading">Complete Your Profile</h4>
 <p data-i18n="phase_1_text">
-  Build in-demand skills through practical, AI-evaluated courses.
-  Earn QOYN Coins based on the quality and impact of what you learn.
+  Tell us about yourself and choose the role you are aiming for, so QOYN understands your goals.
 </p>
             </div>
 
             <div class="phase phase2">
               <div class="big-num">2</div>
-              <h3 data-i18n="phase_2_title">Phase 2</h3>
-<h4 data-i18n="phase_2_heading">Practice on Real Projects</h4>
+              <h3 data-i18n="phase_2_title">Step 2</h3>
+<h4 data-i18n="phase_2_heading">Add Your Skills</h4>
 <p data-i18n="phase_2_text">
-  Apply your skills to real-world projects and simulations.
-  Get evaluated by AI and earn more value through hands-on experience.
+  Add your skills yourself or let AI detect them from your CV. Your skills decide which projects fit you.
 </p>
             </div>
 
@@ -1610,12 +1592,12 @@ Through intelligent skill analysis and a value-based reward system, every effort
        <div class="how-row left" data-step="2">
   <div class="how-card">
     <div class="step-badge" data-i18n="step_2_badge">Step 2</div>
-    <h4 class="step-title" data-i18n="step_2_title">Learn, Complete Tasks &amp; Earn Coins</h4>
+    <h4 class="step-title" data-i18n="step_2_title">Add Your Skills</h4>
 <p class="step-text">
-  <span data-i18n="step_2_line_1">Purchase courses within your chosen learning path, complete</span><br/>
-  <span data-i18n="step_2_line_2">practical tasks, and take skill-based assessments.</span><br/>
-  <span data-i18n="step_2_line_3">Every achievement is evaluated by AI, and you earn QOYN</span><br/>
-  <span data-i18n="step_2_line_4">Coins based on quality and progress.</span>
+  <span data-i18n="step_2_line_1">Add your skills yourself or upload your CV, and AI</span><br/>
+  <span data-i18n="step_2_line_2">detects the skills you already have.</span><br/>
+  <span data-i18n="step_2_line_3">QOYN analyzes them against the role you chose</span><br/>
+  <span data-i18n="step_2_line_4">to show where you stand.</span>
 </p>
   </div>
 </div>
@@ -1623,12 +1605,12 @@ Through intelligent skill analysis and a value-based reward system, every effort
         <div class="how-row right" data-step="3">
   <div class="how-card">
     <div class="step-badge" data-i18n="step_3_badge">Step 3</div>
-    <h4 class="step-title" data-i18n="step_3_title">Start Real Projects</h4>
+    <h4 class="step-title" data-i18n="step_3_title">Get Matched to Real Projects</h4>
 <p class="step-text">
-  <span data-i18n="step_3_line_1">Once you earn 10,000 QOYN Coins, you unlock access to individual</span><br/>
-  <span data-i18n="step_3_line_2">real-world projects. These projects</span><br/>
-  <span data-i18n="step_3_line_3">help you apply your skills independently and</span><br/>
-  <span data-i18n="step_3_line_4">build verified experience before graduation.</span>
+  <span data-i18n="step_3_line_1">With a role and skills on your profile, Phase 3 opens</span><br/>
+  <span data-i18n="step_3_line_2">and you join the talent pool</span><br/>
+  <span data-i18n="step_3_line_3">companies build their teams from —</span><br/>
+  <span data-i18n="step_3_line_4">no earlier phases required.</span>
 </p>
   </div>
 </div>
@@ -1639,7 +1621,7 @@ Through intelligent skill analysis and a value-based reward system, every effort
     <div class="step-badge" data-i18n="step_4_badge">Step 4</div>
     <h4 class="step-title" data-i18n="step_4_title">Join Major Team Projects</h4>
 <p class="step-text">
-  <span data-i18n="step_4_line_1">At 20,000 QOYN Coins, you enter</span><br/>
+  <span data-i18n="step_4_line_1">In Phase 3 you enter</span><br/>
   <span data-i18n="step_4_line_2">the next level: large-scale</span><br/>
   <span data-i18n="step_4_line_3">collaborative projects. QOYN</span><br/>
   <span data-i18n="step_4_line_4">matches you with multidisciplinary</span><br/>
@@ -1654,8 +1636,8 @@ Through intelligent skill analysis and a value-based reward system, every effort
         <div class="how-bottom">
   <h3 class="how-bottom-title" data-i18n="how_bottom_title">Your Future Built Step by Step</h3>
 <p class="how-bottom-text">
-  <span data-i18n="how_bottom_line_1">With QOYN, learning is no longer just about completing courses — it’s</span><br/>
-  <span data-i18n="how_bottom_line_2">about creating real value. Every task you finish, every coin you earn, and</span><br/>
+  <span data-i18n="how_bottom_line_1">With QOYN, your skills are no longer just a list on a CV — it’s</span><br/>
+  <span data-i18n="how_bottom_line_2">about creating real value. Every skill you add, every task you finish, and</span><br/>
   <span data-i18n="how_bottom_line_3">every project you unlock brings you closer to real-world experience and</span><br/>
   <span data-i18n="how_bottom_line_4">career opportunities. QOYN connects your skills, your progress, and your</span><br/>
   <span data-i18n="how_bottom_line_5">future in one intelligent journey. Simple as that.</span>
@@ -1689,8 +1671,8 @@ Through intelligent skill analysis and a value-based reward system, every effort
         </div>
 
         <p class="footer2-desc" data-i18n="footer_desc">
-  QOYN is an AI-powered platform that transforms learning into measurable value.
-  We guide students through structured skill paths, reward achievements with Coins, and connect them to real projects and career opportunities before graduation.
+  QOYN is an AI-powered platform that turns skills into career opportunities.
+  We help students build their profile and skills, and connect them to real team projects and career opportunities before graduation.
 </p>
       </div>
 

@@ -1702,6 +1702,10 @@ h1,h2,h3,b{font-family:"Montserrat",sans-serif!important}.qoyn-layout{min-height
    redundant raw text line — content/data untouched, purely hidden. */
 [data-i18n="phase_targets"]{ display:none !important; }
 #coinsTotal{ font-size:26px !important; font-weight:900 !important; }
+/* Coins retired: the remaining subscription card spans the row and drops the coin decoration. */
+.stats-two-col > section:only-child{ grid-column:1 / -1 !important; }
+.coins-card::after{ content:none !important; }
+.phase-step-name a{ color:inherit !important; text-decoration:underline !important; }
 
 @media(max-width:1100px){
   .aip-workspace-row, .aip-exp-row{ flex-direction:column !important; }
@@ -5226,7 +5230,7 @@ body{
         <section class="flat-section home-card phase-journey-card" dir="ltr">
           <div class="home-card-head">
             <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="12" r="4.5" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg>
-            <h2 class="home-card-title" style="font-size:17px">Continue Your Journey</h2>
+            <h2 class="home-card-title" style="font-size:17px" data-i18n="journey_card_title">Continue Your Journey</h2>
           </div>
           <div class="phase-stepper" id="phaseStepper"></div>
         </section>
@@ -5240,7 +5244,7 @@ body{
                 <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="3.6" stroke="currentColor" stroke-width="1.7"/><path d="M4.5 20c1.6-3.8 4.6-5.8 7.5-5.8s5.9 2 7.5 5.8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
                 <h2 class="home-card-title">Profile Summary</h2>
               </div>
-              <a class="home-card-action-btn" href="student_profile.php">View Profile</a>
+              <a class="home-card-action-btn" href="job_simulator.php">View Profile</a>
             </div>
             <div style="margin-top:10px">
               <div class="profile-summary-row"><span class="profile-summary-label">Major</span><span class="profile-summary-value" id="summaryMajor">—</span></div>
@@ -5570,22 +5574,10 @@ body{
 
           <section class="flat-section" dir="ltr">
             <div class="coins-card">
-              <h2 data-i18n="coins_phases">Coins &amp; Phases</h2>
+              <h2 data-i18n="nav_subscriptions">Subscriptions</h2>
 
               <div class="flat-info" style="margin-top:12px">
-                <div data-i18n="phase_targets">Phase1 → 10000 | Phase2 → 20000 | Phase3</div>
-<div class="phase-progress-wrap">
-  <div class="phase-progress-bar">
-    <div class="phase-progress-fill" id="phaseProgressFill"></div>
-  </div>
-  <div class="phase-progress-text" id="phaseProgressText">0%</div>
-</div>
                 <div class="plain-block">
-                  <div><b id="coinsTotal">0</b> <span data-i18n="coins">coins</span></div>
-                  <div class="muted">
-                    <span data-i18n="phase">Phase</span>: <b id="phaseNow">1</b> |
-                    <span data-i18n="next_target">Next target</span>: <b id="nextTarget">10000</b>
-                  </div>
                   <span class="badge ok" id="subBadge">...</span>
                 </div>
 
@@ -5594,25 +5586,6 @@ body{
                 <div id="certListBox" style="margin-top:12px; display:none">
                   <div class="muted" style="margin-bottom:8px" data-i18n="your_certificates">Your Certificates:</div>
                   <div id="certList" class="list" style="gap:10px"></div>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <section class="flat-section" dir="ltr">
-            <div class="reward-card">
-              <h2 data-i18n="latest_video_reward">Latest Video Reward</h2>
-
-              <div id="lrEmpty" class="muted" style="margin-top:10px">
-                <span data-i18n="no_rewards_yet">There are no rewards yet.</span>
-              </div>
-
-              <div id="lrBox" style="margin-top:10px; display:none">
-                <div class="plain-block">
-                  <div><b id="lrTitle">-</b></div>
-                  <div><span data-i18n="views">Views</span>: <b id="lrBase">0</b> <span data-i18n="coin">coin</span></div>
-                  <div><span data-i18n="questions">Questions</span>: <b id="lrQuiz">0</b> <span data-i18n="coin">coin</span></div>
-                  <div class="muted"><span data-i18n="total">Total</span>: <b id="lrTotal">0</b> <span data-i18n="coin">coin</span></div>
                 </div>
               </div>
             </div>
@@ -5686,17 +5659,6 @@ async function apiPostForm(f, obj = {}) {
   }
 }
 
-async function loadLastReward(){
-  const r = await apiGet("last_video_reward.php");
-  if(!r || !r.found) return;
-  lrEmpty.style.display="none";
-  lrBox.style.display="block";
-  lrTitle.textContent = r.title;
-  lrBase.textContent  = r.base_coin;
-  lrQuiz.textContent  = r.quiz_coin;
-  lrTotal.textContent = r.total_coin;
-}
-
 const majorInput = document.getElementById("majorInput");
 const majorMsg = document.getElementById("majorMsg");
 const saveMajorBtn = document.getElementById("saveMajorBtn");
@@ -5750,20 +5712,25 @@ saveMajorBtn.onclick = async ()=>{
   if(typeof renderProfileSummary === "function") renderProfileSummary();
 };
 
-function renderPhaseStepper(isPhase2, isPhase3){
+// Journey: complete profile (choose a role) -> add skills -> Phase 3.
+// State comes from the backend's Phase 3 eligibility (api/coins.php).
+function renderJourneyStepper(p3){
   const el = document.getElementById("phaseStepper");
   if(!el) return;
+  const hasRole = !!(p3 && p3.phase3_has_role);
+  const hasSkills = !!(p3 && p3.phase3_has_skills);
+  const eligible = !!(p3 && p3.phase3_eligible);
   const steps = [
-    { name:"Phase 1", target:"10,000 coins", done:true, current:!isPhase2 },
-    { name:"Phase 2", target:"20,000 coins", done:isPhase2, current:isPhase2 && !isPhase3 },
-    { name:"Phase 3", target:"30,000 coins", done:isPhase3, current:isPhase3 },
+    { name:t("journey_step_profile"), status:t(hasRole ? "journey_status_done" : "journey_status_todo"), done:hasRole, current:!hasRole },
+    { name:t("journey_step_skills"), status:t(hasSkills ? "journey_status_done" : "journey_status_todo"), done:hasSkills, current:hasRole && !hasSkills },
+    { name:t("phase_3_title"), status:t(eligible ? "journey_status_open" : "journey_status_locked"), done:eligible, current:false, href:eligible ? "my_capstone.php" : "" },
   ];
   el.innerHTML = steps.map((s, i) => `
     ${i > 0 ? `<div class="phase-step-line ${steps[i-1].done ? 'done' : ''}"></div>` : ""}
     <div class="phase-step">
       <div class="phase-step-circle ${s.done ? 'done' : ''} ${s.current && !s.done ? 'current' : ''}">${s.done ? "✓" : (i+1)}</div>
-      <div class="phase-step-name">${s.name}</div>
-      <div class="phase-step-target">${s.target}</div>
+      <div class="phase-step-name">${s.href ? `<a href="${s.href}">${escapeHtml(s.name)}</a>` : escapeHtml(s.name)}</div>
+      <div class="phase-step-target">${escapeHtml(s.status)}</div>
     </div>
   `).join("");
 }
@@ -5785,48 +5752,9 @@ async function load(){
   if (avatarEl && !avatarEl.querySelector("img")) avatarEl.textContent = initial;
   if (topAvatarEl && !topAvatarEl.querySelector("img")) topAvatarEl.textContent = initial;
 
-  const coins = await apiGet("coins.php");
-  const total = parseInt(coins.coins_total || "0", 10);
-
-  coinsTotal.textContent = total;
-updatePhaseProgress(total);
-function updatePhaseProgress(total){
-  total = Number(total || 0);
-
-  let currentStart = 0;
-  let nextTarget = 10000;
-
-  if(total >= 20000){
-    currentStart = 20000;
-    nextTarget = 30000;
-  }else if(total >= 10000){
-    currentStart = 10000;
-    nextTarget = 20000;
-  }
-
-  const progress = total - currentStart;
-  const range = nextTarget - currentStart;
-
-  const percent = Math.min(Math.round((progress / range) * 100), 100);
-
-  const fill = document.getElementById("phaseProgressFill");
-  const text = document.getElementById("phaseProgressText");
-
-  if(fill) fill.style.width = percent + "%";
-  if(text) text.textContent = percent + "%";
-}
-  const isPhase2 = total >= 10000;
-  const isPhase3 = total >= 20000;
-
-  phaseNow.textContent = isPhase3 ? "3" : (isPhase2 ? "2" : "1");
-  nextTarget.textContent = isPhase3 ? "30000" : (isPhase2 ? "20000" : "10000");
-  renderPhaseStepper(isPhase2, isPhase3);
-
-  const goBtn2 = document.getElementById("goPhase2Btn");
-  if (goBtn2) goBtn2.style.display = isPhase2 ? "flex" : "none";
-
-  const goBtn3 = document.getElementById("goPhase3Btn");
-  if (goBtn3) goBtn3.style.display = isPhase3 ? "flex" : "none";
+  const p3 = await apiGet("coins.php");
+  renderJourneyStepper(p3);
+  document.addEventListener("languageChanged", () => renderJourneyStepper(p3));
 
   const certBtn = document.getElementById("generateCertBtn");
   // Target the label span only — setting textContent on the button itself
@@ -5857,7 +5785,6 @@ showCertsBtn.onclick = ()=>{
 
 load();
 loadMajor();
-loadLastReward();
 
 // ---- Notification bell: on/off toggle (client-side preference; no
 // backend notification system exists yet, so this is the whole feature). ----
@@ -6136,12 +6063,14 @@ function renderDiscoveryConfirm(r){
         <div class="discovery-confirm-icon">🎉</div>
         <div class="discovery-confirm-title">${t("discovery_internal_confirm_title")}</div>
         <div class="discovery-confirm-desc">${t("discovery_internal_confirm_desc")}: <b>${escapeHtml(r.role_name || "")}</b></div>
-        <button class="btn primary" id="discoveryGoToPathBtn" type="button">${t("go_to_my_courses")}</button>
+        <button class="btn primary" id="discoveryGoToPathBtn" type="button">${t("discovery_add_skills_btn")}</button>
         <button class="btn ghost" id="discoveryGoToCareerFitBtn" type="button">${t("see_career_fit")}</button>
       </div>
     `;
     document.getElementById("discoveryGoToPathBtn")?.addEventListener("click", () => {
-      window.location.href = r.redirect_url || "my_courses.php";
+      // Journey: role chosen -> add skills next (then Phase 3).
+      if (typeof qaOpenModal === "function" && document.getElementById("qaModalSkills")) qaOpenModal("qaModalSkills");
+      else window.location.href = r.redirect_url || "index.php";
     });
     document.getElementById("discoveryGoToCareerFitBtn")?.addEventListener("click", () => {
       window.location.href = "student_career_fit.php";

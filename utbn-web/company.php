@@ -528,8 +528,8 @@ section > .container,.partner-hero-inner,.about-split,#social > .container{width
                 <div>
                     <div class="footer2-brand">QOYN</div>
                     <p class="footer2-desc" data-i18n="footer_desc">
-                        QOYN is an AI-powered platform that transforms learning into measurable value. We guide students through
-                        structured skill paths, reward achievements with Coins, and connect them to real projects and career
+                        QOYN is an AI-powered platform that turns skills into career opportunities. We help students build
+                        their profile and skills, and connect them to real team projects and career
                         opportunities before graduation.
                     </p>
                 </div>

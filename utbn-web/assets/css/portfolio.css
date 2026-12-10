@@ -141,7 +141,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{
 .icon-tile.sm svg{width:15px;height:15px}
 
 /* ---------- Statistics row ---------- */
-.stat-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:18px}
+.stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
 .stat-card{
   background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px 20px;display:flex;gap:14px;align-items:flex-start;
   transition:transform .3s var(--ease-premium),box-shadow .3s var(--ease-premium),border-color .3s var(--ease-premium)

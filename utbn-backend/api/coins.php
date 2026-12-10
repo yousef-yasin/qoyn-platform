@@ -108,23 +108,33 @@ if ($st) {
 // اعتمد فقط رصيد المستخدم من جدول users
 $coins_total = $coins_user;
 
-// Phase 3 eligibility (coins OR a passed Phase 2 project), same rule Auto
-// Assign uses -- additive fields; existing consumers are unaffected.
+// Coins are switched off by QOYN_COINS_ENABLED (default off): balances stay in
+// the database but are not exposed, so nothing in the UI can show them.
+require_once __DIR__ . "/../lib/feature_flags.php";
+$coins_enabled = qoyne_coins_enabled();
+
+// Phase 3 eligibility (role + at least one skill), the same rule Auto Assign
+// uses -- lib/student_progress.php.
 require_once __DIR__ . "/../lib/student_progress.php";
 $p3 = qoyne_student_phase3_eligibility($conn, $user_id);
 
-echo json_encode([
+$out = [
   "ok" => true,
   "user_id" => $user_id,
-  "coins_total" => $coins_total,
+  "coins_enabled" => $coins_enabled,
+  "coins_total" => $coins_enabled ? $coins_total : 0,
   "phase3_eligible" => $p3["eligible"],
   "phase3_eligible_via" => $p3["via"],
-  "phase3_coin_gate" => $p3["coin_gate"],
-  "breakdown" => [
+  "phase3_has_role" => $p3["has_role"],
+  "phase3_has_skills" => $p3["has_skills"],
+];
+if ($coins_enabled) {
+  $out["breakdown"] = [
     "users_coins" => $coins_user,
     "video_rewards" => $coins_video,
     "code_rewards" => $coins_code,
     "training_rewards" => $coins_training,
     "phase2_rewards" => $coins_phase2
-  ]
-], JSON_UNESCAPED_UNICODE);
+  ];
+}
+echo json_encode($out, JSON_UNESCAPED_UNICODE);

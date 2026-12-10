@@ -167,6 +167,12 @@ def success_history_score(student: Dict[str, Any]) -> float:
     return max(0.0, min(history, 1.0))
 
 
+# Coins are retired (QOYN_COINS_ENABLED off): they carry no weight in Auto
+# Assign. coin_score() is kept only so the per-candidate breakdown shape
+# stays the same for existing consumers.
+COIN_WEIGHT = 0.0
+
+
 def final_student_task_score(student: Dict[str, Any], task: Dict[str, Any]) -> float:
     r = role_match_score(student, task)
     s = skill_overlap_score(student, task)
@@ -178,7 +184,7 @@ def final_student_task_score(student: Dict[str, Any], task: Dict[str, Any]) -> f
         0.40 * r +
         0.30 * s +
         0.20 * p +
-        0.05 * c +
+        COIN_WEIGHT * c +
         0.05 * h
     )
     return round(score, 4)

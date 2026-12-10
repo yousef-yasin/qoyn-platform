@@ -1,4 +1,11 @@
 <?php
+// Phase 2 is retired from the student journey (profile -> skills -> Phase 3).
+// The endpoint is closed before any work; Phase 2 records stay in the database.
+http_response_code(410);
+header("Content-Type: application/json; charset=utf-8");
+echo json_encode(["ok" => false, "error" => "PHASE2_RETIRED"]);
+exit;
+
 // utbn-backend/api/phase2_submit.php
 // Security hardening (QOYN Security Audit - Finding M1): session is
 // started by db.php below (hardened: SameSite=Lax, HttpOnly,

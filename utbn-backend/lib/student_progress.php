@@ -174,40 +174,42 @@ function qoyne_student_path_learning_progress(mysqli $conn, int $userId): int {
 }
 
 /**
- * Phase 3 eligibility. The only gate used to be users.coins > 20000; Phase 2
- * awards at most its coin pool (15000) and coins are only paid after a
- * company review, so a student who genuinely completed Phase 2 could still
- * be locked out indefinitely. A student is now eligible through EITHER path:
- *   - coins: users.coins > QOYNE_PHASE3_COIN_GATE (legacy rule, unchanged), or
- *   - phase2_pass: at least one passed Phase 2 project. "Passed" = the final
- *     (company-reviewed) decision is PASS, or, for an AI-only review
- *     (review_mode 'ai', no final decision), the AI decision is PASS. A
- *     submission still awaiting its company review does not count yet.
- * No coins are granted; eligibility is derived from real records only.
+ * Phase 3 eligibility. The student journey is: complete the profile (choose a
+ * role) -> add skills -> Phase 3. A student is eligible once they have
+ *   - a role: a selected learning path (user_selected_path) or a top-ranked
+ *     interest role (student_interest_roles.rank_position = 1) -- the two
+ *     role sources Auto Assign (api/phase3/match.php) matches on, and
+ *   - at least one skill in user_skills.
+ * Coins and Phase 2 are no longer part of the rule (both retired); their
+ * historical records are kept but not read here.
  */
-const QOYNE_PHASE3_COIN_GATE = 20000;
 
-/** SQL condition: student $alias.id has a passed Phase 2 project. */
-function qoyne_phase2_passed_exists_sql(string $userIdExpr): string {
-  return "EXISTS (SELECT 1 FROM phase2_submissions p2s
-                  WHERE p2s.user_id = {$userIdExpr}
-                    AND (p2s.final_decision = 'PASS'
-                         OR (p2s.final_decision IS NULL AND p2s.review_mode = 'ai' AND p2s.decision = 'PASS')))";
+/** SQL condition: student $userIdExpr has a role (selected path or top interest role). */
+function qoyne_student_has_role_sql(string $userIdExpr): string {
+  return "(EXISTS (SELECT 1 FROM user_selected_path usp_e WHERE usp_e.user_id = {$userIdExpr})
+           OR EXISTS (SELECT 1 FROM student_interest_roles sir_e
+                      WHERE sir_e.student_id = {$userIdExpr} AND sir_e.rank_position = 1))";
+}
+
+/** SQL condition: student $userIdExpr has at least one profile skill. */
+function qoyne_student_has_skills_sql(string $userIdExpr): string {
+  return "EXISTS (SELECT 1 FROM user_skills us_e WHERE us_e.user_id = {$userIdExpr})";
 }
 
 /** SQL condition for the Phase 3 eligible pool (users row aliased $alias). */
 function qoyne_phase3_eligible_sql(string $alias = "u"): string {
-  return "({$alias}.coins > " . QOYNE_PHASE3_COIN_GATE . " OR " . qoyne_phase2_passed_exists_sql("{$alias}.id") . ")";
+  return "(" . qoyne_student_has_role_sql("{$alias}.id") . " AND " . qoyne_student_has_skills_sql("{$alias}.id") . ")";
 }
 
-/** @return array{eligible: bool, via: ?string, coins: int, coin_gate: int, phase2_passed: bool} */
+/** @return array{eligible: bool, via: ?string, has_role: bool, has_skills: bool} */
 function qoyne_student_phase3_eligibility(mysqli $conn, int $userId): array {
-  $st = $conn->prepare("SELECT COALESCE(u.coins, 0) AS coins, " . qoyne_phase2_passed_exists_sql("u.id") . " AS p2 FROM users u WHERE u.id = ? LIMIT 1");
+  $st = $conn->prepare("SELECT " . qoyne_student_has_role_sql("u.id") . " AS has_role, "
+    . qoyne_student_has_skills_sql("u.id") . " AS has_skills FROM users u WHERE u.id = ? LIMIT 1");
   $st->bind_param("i", $userId);
   $st->execute();
-  $r = $st->get_result()->fetch_assoc() ?: ["coins" => 0, "p2" => 0];
-  $coins = (int)$r["coins"];
-  $p2 = (bool)(int)$r["p2"];
-  $via = $coins > QOYNE_PHASE3_COIN_GATE ? "coins" : ($p2 ? "phase2_pass" : null);
-  return ["eligible" => $via !== null, "via" => $via, "coins" => $coins, "coin_gate" => QOYNE_PHASE3_COIN_GATE, "phase2_passed" => $p2];
+  $r = $st->get_result()->fetch_assoc() ?: ["has_role" => 0, "has_skills" => 0];
+  $hasRole = (bool)(int)$r["has_role"];
+  $hasSkills = (bool)(int)$r["has_skills"];
+  $eligible = $hasRole && $hasSkills;
+  return ["eligible" => $eligible, "via" => $eligible ? "profile" : null, "has_role" => $hasRole, "has_skills" => $hasSkills];
 }

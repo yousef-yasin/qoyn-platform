@@ -132,7 +132,7 @@
     });
 
     // greeting
-    addMsg(list, "أهلًا! اكتب اسم صفحة (مثل courses.php) أو اسأل أي سؤال.", "bot");
+    addMsg(list, "أهلًا! اكتب اسم صفحة (مثل my_capstone.php) أو اسأل أي سؤال.", "bot");
   }
 
   document.addEventListener("DOMContentLoaded", mount);

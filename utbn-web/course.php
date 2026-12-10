@@ -1,4 +1,8 @@
 <?php
+// Courses are retired for students (journey: profile -> skills -> Phase 3); old links land on the dashboard.
+header("Location: student-dashboard.php");
+exit;
+
 require_once __DIR__ . "/../utbn-backend/api/session_bootstrap.php";
 
 if (!isset($_SESSION["user_id"]) || !isset($_SESSION["role"]) || $_SESSION["role"] !== "student") {

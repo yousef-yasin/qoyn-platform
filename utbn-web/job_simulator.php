@@ -1567,23 +1567,13 @@ main.page .section-band {
 
       <div class="nav-monkey-dropdown" id="monkeyDropdown">
         <div class="nav-monkey-wrap">
-          <div class="nav-coin-mini" id="navCoinMini">
-            <span class="nav-coin-mini-icon">
-              <img src="uploads/qoinn.png" alt="coin" onerror="this.style.display='none'">
-            </span>
-
-            <span class="nav-coin-mini-value" id="navCoinMiniValue">0</span>
-
-            <span class="nav-coin-mini-delta" id="navCoinMiniDelta">+0</span>
-          </div>
-
           <button type="button" class="monkey-btn" id="monkeyBtn" aria-label="Achievements">
             <img src="uploads/MONKEY.png" alt="QOYN Logo" class="nav-monkey">
           </button>
         </div>
 
         <div class="avatar-menu monkey-menu" id="monkeyMenu">
-          <a href="student_profile.php" class="avatar-menu-item" data-i18n="achievement">achievement</a>
+          <a href="my_phase3_results.php" class="avatar-menu-item" data-i18n="achievement">achievement</a>
         </div>
       </div>
     </div>
@@ -1686,83 +1676,6 @@ main.page .section-band {
   })();
 </script>
 
-<script>
-  // ===== Coin balance mini-counter -- exact copy of student-dashboard.php's =====
-  (function () {
-    const miniWrap  = document.getElementById("navCoinMini");
-    const miniValue = document.getElementById("navCoinMiniValue");
-    const miniDelta = document.getElementById("navCoinMiniDelta");
-    if (!miniWrap || !miniValue) return;
-
-    let currentCoins = null;
-
-    function formatCoins(num) {
-      return Number(num || 0).toLocaleString("en-US");
-    }
-
-    function animateMiniValue(from, to, duration = 700) {
-      from = Number(from || 0);
-      to   = Number(to || 0);
-      if (from === to) { miniValue.textContent = formatCoins(to); return; }
-
-      const start = performance.now();
-      function tick(now) {
-        const progress = Math.min((now - start) / duration, 1);
-        const eased = 1 - Math.pow(1 - progress, 3);
-        const value = Math.round(from + (to - from) * eased);
-        miniValue.textContent = formatCoins(value);
-        if (progress < 1) requestAnimationFrame(tick);
-      }
-      requestAnimationFrame(tick);
-    }
-
-    function bumpMini() {
-      miniWrap.classList.remove("bump");
-      void miniWrap.offsetWidth;
-      miniWrap.classList.add("bump");
-      setTimeout(() => miniWrap.classList.remove("bump"), 260);
-    }
-
-    function showDelta(diff) {
-      if (!miniDelta || !diff) return;
-      miniDelta.textContent = (diff > 0 ? "+" : "") + formatCoins(diff);
-      miniDelta.classList.add("show");
-      clearTimeout(miniDelta._timer);
-      miniDelta._timer = setTimeout(() => { miniDelta.classList.remove("show"); }, 2200);
-    }
-
-    async function loadMiniCoins() {
-      try {
-        const res = await fetch("/utbn-backend/api/coins.php", { credentials: "include", cache: "no-store" });
-        const data = await res.json();
-        if (!data || !data.ok) return;
-
-        const newCoins = Number(data.coins_total || 0);
-        if (currentCoins === null) {
-          currentCoins = newCoins;
-          animateMiniValue(0, newCoins, 850);
-          return;
-        }
-        if (newCoins !== currentCoins) {
-          const diff = newCoins - currentCoins;
-          animateMiniValue(currentCoins, newCoins, 650);
-          showDelta(diff);
-          bumpMini();
-          currentCoins = newCoins;
-        } else {
-          miniValue.textContent = formatCoins(newCoins);
-        }
-      } catch (e) {
-        console.error("Mini coins load failed:", e);
-      }
-    }
-
-    document.addEventListener("DOMContentLoaded", function () {
-      loadMiniCoins();
-      setInterval(loadMiniCoins, 10000);
-    });
-  })();
-</script>
 
 <script>
   // ===== Logout -- exact copy of student-dashboard.php's =====
@@ -1961,10 +1874,6 @@ main.page .section-band {
           <div class="icon-tile" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><rect x="4" y="4" width="16" height="16" rx="2" stroke="currentColor" stroke-width="2"/><rect x="9" y="9" width="6" height="6" stroke="currentColor" stroke-width="2"/></svg></div>
           <div><div class="stat-num" data-stat="ai_average_score">—</div><div class="stat-label" data-i18n="portfolio_stat_ai_score">AI Average Score</div></div>
         </div>
-        <div class="stat-card reveal" style="--i:4">
-          <div class="icon-tile" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/><path d="M12 7v10M9 10a2.5 2.5 0 0 1 2.5-2h1a2 2 0 1 1 0 4h-1a2 2 0 1 0 0 4h1a2.5 2.5 0 0 0 2.5-2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></div>
-          <div><div class="stat-num" data-stat="qoyn_coins">—</div><div class="stat-label" data-i18n="portfolio_stat_coins">QOYN Coins</div></div>
-        </div>
       </div>
     </section>
 
@@ -2020,7 +1929,7 @@ main.page .section-band {
       <div class="projects-grid dense stagger" id="allProjectsGrid">
         <div class="projects-empty" id="allProjectsEmpty" style="display:none">
           <strong data-i18n="portfolio_no_projects_title">No projects yet</strong>
-          <span data-i18n="portfolio_no_projects_desc">Completed Phase 2, Phase 3, or job simulation projects will appear here automatically.</span>
+          <span data-i18n="portfolio_no_projects_desc">Completed Phase 3 and job simulation projects will appear here automatically.</span>
         </div>
       </div>
     </section>
@@ -2035,7 +1944,7 @@ main.page .section-band {
         <div class="skill-group-card reveal">
           <div class="skill-group-title"><span data-i18n="portfolio_verified_skills_group">Verified Skills</span><span class="count" id="verifiedSkillsCount">0</span></div>
           <div class="skill-chip-row" id="verifiedSkillsRow"></div>
-          <p class="placeholder-note" data-i18n="portfolio_verified_skills_note">Backed by a passed Phase 2/3 submission or graded task.</p>
+          <p class="placeholder-note" data-i18n="portfolio_verified_skills_note">Backed by a passed project submission or graded task.</p>
         </div>
 
         <div class="skill-group-card reveal" style="--i:1">
@@ -2105,7 +2014,7 @@ main.page .section-band {
       <div class="path-card reveal">
         <div class="path-card-top">
           <h3 data-i18n="portfolio_path_name_demo">Backend Developer Path</h3>
-          <span data-i18n="portfolio_path_progress_demo">Phase 2 of 4 complete</span>
+          <span data-i18n="portfolio_path_progress_demo">Step 2 of 4 complete</span>
         </div>
         <div class="path-steps">
           <div class="path-step done">
@@ -2189,8 +2098,8 @@ main.page .section-band {
       <div>
         <div class="footer-brand">QO<span>YN</span></div>
         <p class="footer-desc" data-i18n="footer_desc" data-i18n-html="true">
-          QOYN is an AI-powered platform that transforms learning into measurable value.
-          We guide students through structured skill paths, reward achievements with Coins, and connect them to real projects and career opportunities before graduation.
+          QOYN is an AI-powered platform that turns skills into career opportunities.
+          We help students build their profile and skills, and connect them to real team projects and career opportunities before graduation.
         </p>
       </div>
 
@@ -2198,8 +2107,6 @@ main.page .section-band {
         <div class="footer-title" data-i18n="quick_links">Quick Links</div>
         <nav class="footer-links" aria-label="Footer">
           <a href="student-dashboard.php#home" data-i18n="nav_home">Home</a>
-          <a href="my_courses.php" data-i18n="my_courses">My courses</a>
-          <a href="courses.php" data-i18n="all_courses">All courses</a>
           <a href="job_simulator.php" data-i18n="portfolio">Portfolio</a>
         </nav>
       </div>

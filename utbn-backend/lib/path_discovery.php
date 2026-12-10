@@ -494,7 +494,7 @@ function qoyne_select_discovery_result(mysqli $conn, int $student_id, int $sessi
         "role_key" => $roleKey,
         "role_name" => $roleName,
         "path_id" => $pathId,
-        "redirect_url" => "my_courses.php?role_key=" . urlencode($roleKey),
+        "redirect_url" => "index.php",
       ]];
     }
   }

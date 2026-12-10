@@ -13,7 +13,7 @@ related_files: login.html, signup.html, student-dashboard.php
 - `logout.php` -- ends the session.
 
 ## Top navigation (student pages)
-The main student nav bar links to: Home, My courses, All courses, AI Job Simulator, and Pricing, plus Logout. The student dashboard additionally has a richer nav with Phases and AI (QPE / AI Job Simulator) dropdowns.
+The main student nav bar links to: Home, My page, AI Job Simulator, and Pricing, plus Logout. The student dashboard additionally has a richer nav with Phases and AI (QPE / AI Job Simulator) dropdowns.
 
 ## QOYNE itself
 The QOYNE assistant (this chat) is the fastest way to find anything -- if a student can't find a page, ask QOYNE directly rather than guessing.

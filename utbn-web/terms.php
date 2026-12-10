@@ -38,7 +38,7 @@
     <p>You are responsible for keeping your login credentials secure and for the accuracy of the profile, project, and company information you submit.</p>
 
     <h2>Acceptable use</h2>
-    <p>Submissions to Phase 2 and Phase 3 projects, and any communication through the platform's chat, must be your own genuine work and conducted respectfully. Attempting to circumvent grading, matching, or security safeguards is not permitted.</p>
+    <p>Submissions to Phase 3 projects, and any communication through the platform's chat, must be your own genuine work and conducted respectfully. Attempting to circumvent grading, matching, or security safeguards is not permitted.</p>
 
     <h2>Companies &amp; opportunities</h2>
     <p>Companies posting capstone opportunities are responsible for the accuracy of the requirements they provide and for evaluating student submissions in good faith.</p>

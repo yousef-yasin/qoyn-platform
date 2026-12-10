@@ -6,6 +6,10 @@ import json
 import requests
 from typing import Any, Dict, List, Optional, Set
 
+
+def _coins_enabled() -> bool:
+    return os.getenv("QOYN_COINS_ENABLED", "").strip().lower() in ("1", "true", "yes", "on")
+
 try:
     import pymysql
     from pymysql.cursors import DictCursor
@@ -409,8 +413,9 @@ def build_context_docs(
             f"Major: {profile.get('major_text','')}\n"
             f"Selected role: {profile.get('selected_role_key','')}\n"
             f"Selected path: {profile.get('selected_path_title','')}\n"
-            f"Skills: {', '.join(profile.get('skills', []))}\n"
-            f"Coins: {profile.get('coins', 0)}"
+            f"Skills: {', '.join(profile.get('skills', []))}"
+            # Coins are retired unless QOYN_COINS_ENABLED is on.
+            + (f"\nCoins: {profile.get('coins', 0)}" if _coins_enabled() else "")
         )
     })
 

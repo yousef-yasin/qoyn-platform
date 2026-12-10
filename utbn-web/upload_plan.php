@@ -395,7 +395,7 @@ async function analyzePlan(){
       }
 
       // ✅ نجاح
-      msg.innerHTML = `${tSafe("uplan_analysis_saved","تم التحليل ✅ وتم حفظه في قاعدة البيانات.")}<br><br><a class="btn primary" href="courses.php">${tSafe("uplan_open_courses_link","افتح صفحة الدورات (مواد إجباري + YouTube)")}</a>`;
+      msg.innerHTML = `${tSafe("uplan_analysis_saved","تم التحليل ✅ وتم حفظه في قاعدة البيانات.")}`;
       alert(tSafe("uplan_analysis_success_alert","تم التحليل بنجاح ✅"));
       return;
     }

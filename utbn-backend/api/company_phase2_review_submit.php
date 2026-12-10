@@ -134,6 +134,9 @@ $prev_best = (int)($bestRow["best"] ?? 0);
 $stb->close();
 
 $coins_awarded = max(0, $coins_total - $prev_best);
+require_once __DIR__ . "/../lib/feature_flags.php";
+// Coins retired (QOYN_COINS_ENABLED off): record the activity, award nothing.
+if (!qoyne_coins_enabled()) { $coins_total = 0; $coins_awarded = 0; }
 
 // 5) update submission
 $new_status = "reviewed";

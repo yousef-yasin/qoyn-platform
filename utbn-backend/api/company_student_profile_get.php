@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . "/../lib/feature_flags.php";
 // utbn-backend/api/company_student_profile_get.php
 //
 // Integration Phase 1 — Company Student Profile.
@@ -645,7 +646,7 @@ echo json_encode([
     "verified_skills"     => $verifiedSkillsCount,
     "ai_average_score"    => $aiAverageScore,
     "ai_average_score_n"  => $aiScoreSampleSize,
-    "qoyn_coins"          => $coinsBalance
+    "qoyn_coins"          => qoyne_coins_enabled() ? $coinsBalance : null
   ],
   "learning_path"            => $selectedPath ? [
     "title"       => $selectedPath["title"],

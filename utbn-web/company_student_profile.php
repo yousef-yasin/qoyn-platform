@@ -192,7 +192,6 @@ $student_id = isset($_GET["student_id"]) ? (int)$_GET["student_id"] : 0;
           <div class="stat-card"><div><div class="stat-num" data-stat="certificates">—</div><div class="stat-label" data-i18n="csp_stat_certificates">Certificates</div></div></div>
           <div class="stat-card"><div><div class="stat-num" data-stat="verified_skills">—</div><div class="stat-label" data-i18n="csp_stat_verified_skills">Verified Skills</div></div></div>
           <div class="stat-card"><div><div class="stat-num" data-stat="ai_average_score">—</div><div class="stat-label" data-i18n="csp_stat_ai_average_score">AI Average Score</div></div></div>
-          <div class="stat-card"><div><div class="stat-num" data-stat="qoyn_coins">—</div><div class="stat-label" data-i18n="csp_stat_qoyn_coins">QOYN Coins</div></div></div>
         </div>
       </section>
 

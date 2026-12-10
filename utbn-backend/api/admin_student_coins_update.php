@@ -28,6 +28,11 @@ if ($studentId <= 0 || !preg_match('/^\d{1,10}$/', $coinsRaw) || (int)$coinsRaw 
 }
 $coins = (int)$coinsRaw;
 
+require_once __DIR__ . "/../lib/feature_flags.php";
+if (!qoyne_coins_enabled()) {
+  json_out(["ok" => false, "error" => "COINS_DISABLED"], 409);
+}
+
 $check = $conn->prepare("SELECT id FROM users WHERE id = ? AND role = 'student' LIMIT 1");
 $check->bind_param("i", $studentId);
 $check->execute();

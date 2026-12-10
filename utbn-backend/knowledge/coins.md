@@ -1,23 +1,16 @@
 ---
 topic: coins
-title: QOYN Coins
+title: QOYN Coins (retired)
 keywords: coin, coins, earn coins, rewards, points, coin balance, how to earn
 related_files: student-dashboard.php
 ---
 
-# QOYN Coins
+# QOYN Coins (retired)
 
-QOYN Coins are the platform's reward/points system, tracked per student and shown in the dashboard nav.
+QOYN Coins are no longer part of the platform. Students do not earn, spend or see coins, and coins play no role in reaching Phase 3 or in how students are matched to Phase 3 teams.
 
-## Real sources of coins (from the backend's own coin breakdown)
-- `users_coins` — coins from general platform activity.
-- `video_rewards` — earned by watching/completing videos.
-- `code_rewards` — earned from code submissions.
-- `training_rewards` — earned from completing trainings.
-- `phase2_rewards` — earned from Phase 2 project work.
-
-## Where to see your balance
-Your total coin balance and its breakdown by source are shown on the student dashboard (`student-dashboard.php`), via the coin indicator in the navigation bar.
+## What replaced them
+Access to Phase 3 now depends on the student's profile: choose a role (complete the profile) and add at least one skill. See the Phase 3 topic.
 
 ## What NOT to say
-Do not invent a fixed "coins per action" rate (e.g. "you get 10 coins per quiz") unless that exact number is documented somewhere retrievable — no such fixed table currently exists in QOYN's documentation, so describe the *sources* of coins honestly rather than a specific earn rate.
+Do not tell a student how to earn coins, how many coins they need, or that anything unlocks with coins.

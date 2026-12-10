@@ -1,4 +1,8 @@
 <?php
+// Courses are retired for students (journey: profile -> skills -> Phase 3); old links land on the dashboard.
+header("Location: student-dashboard.php");
+exit;
+
 require_once __DIR__ . "/includes/auth.php";
 if (!isset($_SESSION["user_id"])) {
   header("Location: login.html");

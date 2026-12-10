@@ -1,4 +1,11 @@
 <?php
+// Phase 2 is retired from the student journey (profile -> skills -> Phase 3).
+// The endpoint is closed before any work; Phase 2 records stay in the database.
+http_response_code(410);
+header("Content-Type: application/json; charset=utf-8");
+echo json_encode(["ok" => false, "error" => "PHASE2_RETIRED"]);
+exit;
+
 // Security hardening (QOYN Security Audit - Finding M5): this endpoint's
 // large, attacker-influenced ZIP-upload surface means any warning/notice
 // must never reach the client. error_reporting(E_ALL) alone only controls

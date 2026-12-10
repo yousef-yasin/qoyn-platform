@@ -248,6 +248,10 @@ if ($partner_vid_id > 0) {
   }
 }
 
+require_once __DIR__ . "/../lib/feature_flags.php";
+// Coins retired (QOYN_COINS_ENABLED off): record the activity, award nothing.
+if (!qoyne_coins_enabled()) { $base_coin = 0; $quiz_coin = 0; $total = 0; }
+
 // ===== Insert reward row =====
 $ins = $conn->prepare("
   INSERT INTO video_rewards (user_id, video_id, base_coin, quiz_coin, total_coin, rewarded_at, youtube_id)

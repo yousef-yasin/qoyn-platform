@@ -112,10 +112,6 @@ $viewed_user_id = isset($_GET["id"]) ? (int)$_GET["id"] : 0;
             <div class="icon-tile" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><rect x="4" y="4" width="16" height="16" rx="2" stroke="currentColor" stroke-width="2"/><rect x="9" y="9" width="6" height="6" stroke="currentColor" stroke-width="2"/></svg></div>
             <div><div class="stat-num" data-stat="ai_average_score">—</div><div class="stat-label">AI Average Score</div></div>
           </div>
-          <div class="stat-card">
-            <div class="icon-tile" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/><path d="M12 7v10M9 10a2.5 2.5 0 0 1 2.5-2h1a2 2 0 1 1 0 4h-1a2 2 0 1 0 0 4h1a2.5 2.5 0 0 0 2.5-2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></div>
-            <div><div class="stat-num" data-stat="qoyn_coins">—</div><div class="stat-label">QOYN Coins</div></div>
-          </div>
         </div>
       </section>
 
@@ -160,7 +156,7 @@ $viewed_user_id = isset($_GET["id"]) ? (int)$_GET["id"] : 0;
           <div class="skill-group-card">
             <div class="skill-group-title">Verified Skills<span class="count" id="verifiedSkillsCount">0</span></div>
             <div class="skill-chip-row" id="verifiedSkillsRow"></div>
-            <p class="placeholder-note">Backed by a passed Phase 2/3 submission or graded task.</p>
+            <p class="placeholder-note">Backed by a passed project submission or graded task.</p>
           </div>
 
           <div class="skill-group-card">
@@ -229,8 +225,8 @@ $viewed_user_id = isset($_GET["id"]) ? (int)$_GET["id"] : 0;
       <div>
         <div class="footer-brand">QO<span>YN</span></div>
         <p class="footer-desc">
-          QOYN is an AI-powered platform that transforms learning into measurable value.
-          We guide students through structured skill paths, reward achievements with Coins, and connect them to real projects and career opportunities before graduation.
+          QOYN is an AI-powered platform that turns skills into career opportunities.
+          We help students build their profile and skills, and connect them to real team projects and career opportunities before graduation.
         </p>
       </div>
 

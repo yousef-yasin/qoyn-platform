@@ -57,6 +57,10 @@ $stmt2->execute();
 
 // award coins if passed AND videos done AND not already awarded
 $awarded_now = false;
+require_once __DIR__ . "/../lib/feature_flags.php";
+// Coins retired (QOYN_COINS_ENABLED off): record the activity, award nothing.
+if (!qoyne_coins_enabled()) { $coin_reward = 0; }
+
 if ($passed === 1) {
   // check videos completion
   $totalStmt = $conn->prepare("SELECT COUNT(*) AS n FROM videos WHERE training_id=?");

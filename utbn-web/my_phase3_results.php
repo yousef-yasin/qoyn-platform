@@ -994,7 +994,7 @@ $avatar_url = qoyn_avatar_url(qoyn_get_avatar_path($conn, $user_id));
         <div class="avatar-menu" id="avatarMenu">
           <a href="job_simulator.php" class="avatar-menu-item" data-i18n="portfolio">portfolio</a>
           <a href="settings.php" class="avatar-menu-item" data-i18n="settings_nav_link">Settings</a>
-          <a href="student_profile.php" class="avatar-menu-item" data-i18n="achievement">achievement</a>
+          <a href="my_phase3_results.php" class="avatar-menu-item" data-i18n="achievement">achievement</a>
         </div>
       </div>
 
