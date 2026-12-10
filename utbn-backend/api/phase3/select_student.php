@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . "/../_phase3_bootstrap.php";
+require_once __DIR__ . "/team_lib.php"; // Stage 1: phase3_project_lock() (function definitions only)
 
 require_partner();
 $partner_id = (int)($_SESSION["user_id"] ?? 0);
@@ -33,6 +34,14 @@ if (!$chk->get_result()->fetch_assoc()) {
   json_out(["ok"=>false,"error"=>"NOT_YOUR_PROJECT"], 403);
 }
 $chk->close();
+
+// Stage 1 (R1 fix): hold the per-project lock (same one Auto Assign / Task
+// Architect / Convert to QOYN take) for the checks below and the writes that
+// depend on them, so they cannot interleave with a project rebuild.
+if (phase3_project_lock($conn, $project_id) === false) {
+  [$busyCode, $busyBody] = phase3_project_busy_refusal("Selecting the student");
+  json_out($busyBody, $busyCode);
+}
 
 // Security hardening (QOYN Security Audit - Finding H4): the check above
 // only confirms project_id belongs to this company -- task_id,

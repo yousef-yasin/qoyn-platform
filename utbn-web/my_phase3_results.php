@@ -945,6 +945,8 @@ $avatar_url = qoyn_avatar_url(qoyn_get_avatar_path($conn, $user_id));
   }
 }
 </style>
+  <!-- Phone header layout (see the file's header comment). -->
+  <link rel="stylesheet" href="assets/css/mobile-header.css">
 </head>
 <body>
 

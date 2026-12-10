@@ -82,9 +82,14 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{
 .sim-section{padding:88px 0}
 .sim-section.tight{padding:60px 0}
 .sim-section.section-band{position:relative}
+/* Full-bleed band. It used to be a 100vw-wide box centred on the section,
+   which stuck out of the viewport (horizontal scroll) whenever the section
+   was not centred -- e.g. a two-column grid cell -- and by the scrollbar
+   width otherwise. A border-image outset paints the same band edge to edge
+   but is ink overflow only, so it never widens the page. */
 .sim-section.section-band::before{
-  content:"";position:absolute;left:50%;top:0;bottom:0;width:100vw;transform:translateX(-50%);
-  background:linear-gradient(180deg, rgba(10,46,93,.035) 0%, rgba(10,46,93,.018) 55%, rgba(10,46,93,0) 100%);
+  content:"";position:absolute;inset:0;
+  border-image:linear-gradient(180deg, rgba(10,46,93,.035) 0%, rgba(10,46,93,.018) 55%, rgba(10,46,93,0) 100%) fill 0 / 0 / 0 100vw;
   z-index:-1
 }
 

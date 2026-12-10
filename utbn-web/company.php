@@ -323,6 +323,7 @@ section > .container,.partner-hero-inner,.about-split,#social > .container{width
 .lang-option.active{color:#fff}
 @media (max-width:640px){.lang-switch{width:82px;height:44px}.lang-switch-thumb{width:34px;height:34px}.lang-switch.is-ar .lang-switch-thumb{left:43px}.lang-option{width:34px;height:34px;font-size:13px}}
     </style>
+  <link rel="stylesheet" href="assets/css/mobile-header.css">
 </head>
 
 <body>

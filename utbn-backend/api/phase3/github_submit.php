@@ -90,12 +90,13 @@ $rec = phase3_record_task_submission(
   (string)$prResult["pr_html_url"],
   "",
   "Submitted via GitHub pull request.",
-  "GITHUB_PR_MANUAL"
+  "GITHUB_PR_MANUAL",
+  true // Stage 1: re-check this student's assignment under the project lock
 );
 
 if (!($rec["ok"] ?? false)) {
   $err = $rec["error"] ?? "SUBMISSION_RECORD_FAILED";
-  $code = $err === "TASK_ALREADY_SUBMITTED" ? 409 : 500;
+  $code = in_array($err, ["TASK_ALREADY_SUBMITTED", "PROJECT_BUSY", "SUBMISSION_STATE_CHANGED"], true) ? 409 : 500;
   json_out(["ok" => false, "error" => $err], $code);
 }
 

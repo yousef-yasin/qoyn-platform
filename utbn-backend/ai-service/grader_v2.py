@@ -3,7 +3,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 import subprocess, time, json, socket
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, List, Optional, Iterable, Tuple
+import re
 import os
 import requests
 import platform
@@ -222,7 +223,7 @@ class RunningServer:
 
 
 
-def start_php_server(docroot: Path) -> RunningServer:
+def start_php_server(docroot: Path, extra_roots: Iterable[Path] = ()) -> RunningServer:
     port = _free_port()
 
     # Security hardening (QOYN Security Audit - Finding C1, remaining risk):
@@ -243,7 +244,13 @@ def start_php_server(docroot: Path) -> RunningServer:
     # filesystem paths only, never network sockets, so it provides no
     # backstop here either. Confirmed submitted code has no legitimate need
     # for raw sockets during a single smoke-tested GET /index.php.
-    open_basedir = os.pathsep.join([str(docroot), tempfile.gettempdir()])
+    #
+    # extra_roots: the whole unzipped submission, not only the served
+    # docroot. Projects routinely serve public/ and include ../config.php or
+    # ../vendor/autoload.php; confining them to public/ made every such
+    # project print "open_basedir restriction in effect" warnings, which the
+    # grader then scored as the student's own runtime errors.
+    open_basedir = os.pathsep.join([str(docroot), *(str(r) for r in extra_roots), tempfile.gettempdir()])
     disable_functions = (
         "exec,shell_exec,system,passthru,proc_open,proc_close,popen,pcntl_exec,dl,"
         "fsockopen,pfsockopen,stream_socket_client,stream_socket_server"
@@ -261,7 +268,9 @@ def start_php_server(docroot: Path) -> RunningServer:
     proc = subprocess.Popen(
         [
             "php",
-            "-d", f"open_basedir={open_basedir}",
+            # Quoted: on Windows the separator is ";", which an unquoted -d value
+            # treats as an INI comment, silently dropping every path after the first.
+            "-d", f"open_basedir=\"{open_basedir}\"",
             "-d", f"disable_functions={disable_functions}",
             "-d", "max_execution_time=30",
             "-S", f"127.0.0.1:{port}", "-t", str(docroot),
@@ -423,7 +432,7 @@ def build_evidence(project: Dict[str, Any], submission: Dict[str, Any]) -> Dict[
     try:
         if stack == "php":
 
-            server = start_php_server(app_root)
+            server = start_php_server(app_root, extra_roots=[root])
 
             evidence["runtime"] = smoke_http(server.base_url)
             evidence["vision"] = take_screenshots_and_ocr(server.base_url, root / "_ai_shots")
@@ -431,6 +440,118 @@ def build_evidence(project: Dict[str, Any], submission: Dict[str, Any]) -> Dict[
         if server:
             server.stop()
 
+    strip_sandbox_noise(evidence)
     return evidence
+
+
+# Messages produced by the grading sandbox itself (open_basedir /
+# disable_functions above), not by the student's code. They are removed from
+# the evidence before it is judged, and recorded under "sandbox_notices".
+_SANDBOX_NOISE = re.compile(
+    r"open_basedir restriction in effect"
+    r"|has been disabled for security reasons"
+    r"|call to undefined function (?:exec|shell_exec|system|passthru|proc_open|popen|pcntl_exec|dl|fsockopen|pfsockopen|stream_socket_client|stream_socket_server)\b",
+    re.IGNORECASE,
+)
+_OCR_PATTERNS = ["warning", "undefined", "fatal", "error", "exception", "500", "sql", "notice"]
+
+
+def _without_sandbox_lines(text: str) -> Tuple[str, int]:
+    kept, dropped = [], 0
+    for line in (text or "").splitlines():
+        if _SANDBOX_NOISE.search(line):
+            dropped += 1
+        else:
+            kept.append(line)
+    return "\n".join(kept), dropped
+
+
+def strip_sandbox_noise(evidence: Dict[str, Any]) -> Dict[str, Any]:
+    notices = 0
+    vision = evidence.get("vision") or {}
+    findings = []
+    for f in vision.get("ocr_findings") or []:
+        if isinstance(f, dict) and isinstance(f.get("sample"), str):
+            text, n = _without_sandbox_lines(f["sample"])
+            if n:
+                notices += n
+                hits = [w for w in _OCR_PATTERNS if w in text.lower()]
+                if not hits:
+                    continue  # the only problem on the page was the sandbox
+                f = {**f, "sample": text, "hits": hits}
+        findings.append(f)
+    if vision:
+        vision["ocr_findings"] = findings
+    for c in (evidence.get("runtime") or {}).get("checks") or []:
+        if isinstance(c, dict) and isinstance(c.get("snippet"), str):
+            text, n = _without_sandbox_lines(c["snippet"])
+            if n:
+                notices += n
+                c["snippet"] = text
+                if c.get("status") == 500 and not text.strip():
+                    c["sandbox_caused"] = True
+    if notices:
+        evidence["sandbox_notices"] = notices
+    return evidence
+
+
+def _project_files(root: Path) -> set:
+    names = set()
+    try:
+        for p in root.rglob("*"):
+            if p.is_file() and "_ai_shots" not in p.parts:
+                names.add(p.relative_to(root).as_posix().lower())
+                names.add(p.name.lower())
+    except Exception:
+        pass
+    return names
+
+
+_FILE_REF = re.compile(r"[\w./\\-]+\.(?:php|js|ts|jsx|tsx|py|css|html|sql|json|env)\b", re.IGNORECASE)
+
+
+def ground_grade(grade: Dict[str, Any], evidence: Dict[str, Any]) -> Dict[str, Any]:
+    """Drop model output that is not grounded in the submission: issues or
+    fixes about the grading sandbox, and issues/fixes naming a file that does
+    not exist in the project (the model invented it). Returns the grade with
+    "dropped_ungrounded" counting what was removed."""
+    if not isinstance(grade, dict):
+        return grade
+    root_s = str(evidence.get("artifact_dir_abs") or "")
+    root = Path(root_s)
+    files = _project_files(root) if root_s and root.is_dir() else None
+
+    def refs_missing_file(text: str) -> bool:
+        if files is None:
+            return False
+        for ref in _FILE_REF.findall(text or ""):
+            r = ref.replace("\\", "/").lstrip("./").lower()
+            if r not in files and r.rsplit("/", 1)[-1] not in files:
+                return True
+        return False
+
+    dropped = 0
+    issues = []
+    for i in grade.get("issues") or []:
+        if not isinstance(i, dict):
+            continue
+        blob = " ".join(str(i.get(k) or "") for k in ("file", "title", "details"))
+        if _SANDBOX_NOISE.search(blob) or refs_missing_file(str(i.get("file") or "")):
+            dropped += 1
+            continue
+        issues.append(i)
+    fixes = []
+    for f in grade.get("fixes") or []:
+        if not isinstance(f, str) or _SANDBOX_NOISE.search(f) or re.search(r"open_basedir|disable_functions", f, re.I) or refs_missing_file(f):
+            dropped += 1
+            continue
+        fixes.append(f)
+    if "issues" in grade:
+        grade["issues"] = issues
+    if "fixes" in grade:
+        grade["fixes"] = fixes
+    if dropped:
+        grade["dropped_ungrounded"] = dropped
+    return grade
 
 

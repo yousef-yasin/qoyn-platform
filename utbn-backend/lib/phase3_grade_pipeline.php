@@ -220,14 +220,8 @@ function qoyne_run_phase3_task_grade(mysqli $conn, int $submission_id): array {
  * invokes the worker.
  */
 function qoyne_trigger_phase3_grade_worker(): void {
-  if (!function_exists('curl_init')) return;
-  $ch = curl_init("http://127.0.0.1/utbn-backend/api/phase3_grade_worker.php");
-  curl_setopt_array($ch, [
-    CURLOPT_POST => true,
-    CURLOPT_RETURNTRANSFER => true,
-    CURLOPT_TIMEOUT_MS => 300,
-    CURLOPT_CONNECTTIMEOUT_MS => 300,
-  ]);
-  @curl_exec($ch);
-  curl_close($ch);
+  // Same backend instance that queued the job, with the internal token
+  // the worker requires (lib/service_urls.php).
+  require_once __DIR__ . "/service_urls.php";
+  qoyne_nudge_internal_worker("api/phase3_grade_worker.php");
 }

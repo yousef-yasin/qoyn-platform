@@ -665,6 +665,17 @@ if (!isset($_SESSION["user_id"])) {
     }
   }
 </style>
+  <!-- Phone header layout (see the file's header comment). -->
+  <link rel="stylesheet" href="assets/css/mobile-header.css">
+  <style id="overflow-fixes">
+    /* This page puts .nav-right on its own full-width row on phones
+       (width:100% at <=640px) but never let .nav wrap, so the row ran off
+       the screen. Let it wrap; the links strip stays on the first row. */
+    @media (max-width: 640px){
+      html body .nav-wrap .nav { flex-wrap: wrap; align-items: center; }
+      html body .nav-wrap .nav > .nav-links { flex-basis: 0; }
+    }
+  </style>
 </head>
 <body>
 

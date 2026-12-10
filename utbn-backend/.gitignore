@@ -53,3 +53,5 @@ mysql_error.log
 .idea/
 .DS_Store
 Thumbs.db
+# Stage 1 (QOE): shadow comparison log -- contains student ids, local only
+ai-service/logs/

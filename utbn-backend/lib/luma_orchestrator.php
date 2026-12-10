@@ -247,9 +247,11 @@ function qoyneP3_luma_retry_delay_seconds(int $retryNumber, ?int $retryAfter): i
  * Gemini request is ever made; production never sets it.
  */
 function qoyneP3_luma_gemini_ask(string $prompt): array {
+  $t0 = microtime(true);
   $fake = $GLOBALS["QOYNE_LUMA_TEST_GEMINI_ASK"] ?? null;
-  if (is_callable($fake)) return $fake($prompt);
-  return qoyne_gemini_ask($prompt, [], QOYNE_LUMA_GEMINI_TIMEOUT_SECONDS);
+  $result = is_callable($fake) ? $fake($prompt) : qoyne_gemini_ask($prompt, [], QOYNE_LUMA_GEMINI_TIMEOUT_SECONDS);
+  $result["latency_ms"] = (int)round((microtime(true) - $t0) * 1000);   // additive; read only by the call log
+  return $result;
 }
 
 /**
@@ -260,10 +262,52 @@ function qoyneP3_luma_gemini_ask(string $prompt): array {
 function qoyneP3_luma_gemini_ask_many(array $promptsByAgent, callable $onResult): void {
   $fake = $GLOBALS["QOYNE_LUMA_TEST_GEMINI_ASK"] ?? null;
   if (is_callable($fake)) {
-    foreach ($promptsByAgent as $agentId => $prompt) $onResult($agentId, $fake($prompt));
+    foreach ($promptsByAgent as $agentId => $prompt) {
+      $t0 = microtime(true);
+      $result = $fake($prompt);
+      $result["latency_ms"] = (int)round((microtime(true) - $t0) * 1000);
+      $onResult($agentId, $result);
+    }
     return;
   }
-  qoyne_gemini_ask_many($promptsByAgent, QOYNE_LUMA_GEMINI_TIMEOUT_SECONDS, $onResult);
+  // All calls start together, so time since the batch start = this call's latency.
+  $t0 = microtime(true);
+  qoyne_gemini_ask_many($promptsByAgent, QOYNE_LUMA_GEMINI_TIMEOUT_SECONDS, function ($agentId, array $result) use ($onResult, $t0) {
+    $result["latency_ms"] = (int)round((microtime(true) - $t0) * 1000);   // additive; read only by the call log
+    $onResult($agentId, $result);
+  });
+}
+
+/**
+ * Per-call metrics (latency, tokens, prompt size/hash, model, outcome) as one
+ * 'agent_call' row in the existing phase3_luma_audit_log. Observability only:
+ * never changes the run, and a failed insert is logged and ignored. Error text
+ * is not stored (it stays in phase3_luma_agent_runs.error as before).
+ */
+function qoyneP3_luma_log_agent_call(mysqli $conn, int $runId, int $projectId, string $agentId, string $call, string $prompt, array $result): void {
+  try {
+    $meta = json_encode([
+      "run_id" => $runId,
+      "agent_id" => $agentId,
+      "call" => $call,   // "call" | "repair"
+      "ok" => (bool)($result["ok"] ?? false),
+      "model" => $result["model"] ?? null,
+      "latency_ms" => $result["latency_ms"] ?? null,
+      "prompt_chars" => mb_strlen($prompt),
+      "prompt_sha256" => substr(hash("sha256", $prompt), 0, 16),
+      "prompt_tokens" => $result["prompt_tokens"] ?? null,
+      "output_tokens" => $result["output_tokens"] ?? null,
+      "thoughts_tokens" => $result["thoughts_tokens"] ?? null,
+      "total_tokens" => $result["total_tokens"] ?? null,
+      "http_code" => $result["http_code"] ?? null,
+    ], JSON_UNESCAPED_UNICODE);
+    $stmt = $conn->prepare("INSERT INTO phase3_luma_audit_log (project_id, actor_user_id, actor_role, action, metadata_json) VALUES (?, 0, 'system', 'agent_call', ?)");
+    if (!$stmt) { error_log("[luma_orchestrator] agent_call log skipped: " . $conn->error); return; }
+    $stmt->bind_param("is", $projectId, $meta);
+    if (!$stmt->execute()) error_log("[luma_orchestrator] agent_call log skipped: " . $stmt->error);
+  } catch (\Throwable $e) {
+    error_log("[luma_orchestrator] agent_call log skipped: " . $e->getMessage());
+  }
 }
 
 function qoyneP3_luma_call_agent_once(string $agentId, array $projectContext, array $priorOutputsMap): array {
@@ -277,7 +321,7 @@ function qoyneP3_luma_call_agent_once(string $agentId, array $projectContext, ar
  * one-time strict repair call -- unless $allowRepair is false, in which case
  * null is returned so a concurrent caller can repair it after the batch.
  */
-function qoyneP3_luma_agent_outcome(string $agentId, string $prompt, array $result, bool $allowRepair): ?array {
+function qoyneP3_luma_agent_outcome(string $agentId, string $prompt, array $result, bool $allowRepair, ?callable $onRepairCall = null): ?array {
   if (!$result["ok"]) {
     return [
       "ok" => false,
@@ -296,6 +340,7 @@ function qoyneP3_luma_agent_outcome(string $agentId, string $prompt, array $resu
     // One-time strict repair retry (spec section 25).
     $repairPrompt = qoyneP3_luma_build_repair_prompt($prompt, $raw);
     $repairResult = qoyneP3_luma_gemini_ask($repairPrompt);
+    if ($onRepairCall) $onRepairCall($repairPrompt, $repairResult);
     if (!$repairResult["ok"]) {
       return [
         "ok" => false,
@@ -427,12 +472,16 @@ function qoyneP3_luma_step_locked(mysqli $conn, int $runId, int $projectId): arr
   $needsRepair = [];
   qoyneP3_luma_gemini_ask_many($prompts, function ($agentId, array $result) use ($conn, $runId, $projectId, $prompts, $rowByAgent, &$results, &$needsRepair) {
     $results[$agentId] = $result;
+    qoyneP3_luma_log_agent_call($conn, $runId, $projectId, $agentId, "call", $prompts[$agentId], $result);
     $outcome = qoyneP3_luma_agent_outcome($agentId, $prompts[$agentId], $result, false);
     if ($outcome === null) { $needsRepair[] = $agentId; return; }   // malformed -> repair after the batch
     qoyneP3_luma_record_agent_outcome($conn, $runId, $projectId, $rowByAgent[$agentId], $outcome);
   });
   foreach ($needsRepair as $agentId) {
-    $outcome = qoyneP3_luma_agent_outcome($agentId, $prompts[$agentId], $results[$agentId], true);
+    $logRepair = function (string $repairPrompt, array $repairResult) use ($conn, $runId, $projectId, $agentId) {
+      qoyneP3_luma_log_agent_call($conn, $runId, $projectId, $agentId, "repair", $repairPrompt, $repairResult);
+    };
+    $outcome = qoyneP3_luma_agent_outcome($agentId, $prompts[$agentId], $results[$agentId], true, $logRepair);
     qoyneP3_luma_record_agent_outcome($conn, $runId, $projectId, $rowByAgent[$agentId], $outcome);
   }
 

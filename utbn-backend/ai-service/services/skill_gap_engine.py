@@ -131,18 +131,10 @@ def get_db_conn():
     if pymysql is None:
         raise RuntimeError("pymysql is not installed. Run: pip install pymysql")
 
-    host = os.getenv("MYSQL_HOST", "127.0.0.1")
-    port = int(os.getenv("MYSQL_PORT", "3306"))
-    user = os.getenv("MYSQL_USER", "root")
-    password = os.getenv("MYSQL_PASSWORD", "")
-    database = os.getenv("MYSQL_DB", "utbn_db")
-    print("DB NAME:", database)
+    # Shared, fail-closed settings (services/db_config.py): no root/empty/utbn_db defaults.
+    from services.db_config import mysql_config
     return pymysql.connect(
-        host=host,
-        port=port,
-        user=user,
-        password=password,
-        database=database,
+        **mysql_config(),
         charset="utf8mb4",
         cursorclass=DictCursor,
         autocommit=True,

@@ -44,6 +44,13 @@ $allowed = ["awaiting_company","reviewed","submitted"];
 if (!in_array($status, $allowed, true)) $status = "awaiting_company";
 
 
+// Only submissions this partner may review (lib/phase2_review_access.php):
+// allowlisted QOYN reviewers see all, companies see their paths' projects.
+require_once __DIR__ . "/../lib/phase2_review_access.php";
+$reviewerCompanyId = qoyne_phase2_session_company_id($conn);
+if ($reviewerCompanyId === null) json_out(["ok"=>true,"items"=>[]]);
+[$reviewableCond, $reviewableTypes, $reviewableVals] = qoyne_phase2_reviewable_sql($reviewerCompanyId, "p");
+
 $sql = "
 SELECT
   s.id AS submission_id,
@@ -80,6 +87,7 @@ FROM phase2_submissions s
 JOIN users u ON u.id = s.user_id
 JOIN phase2_projects p ON p.id = s.project_id
 WHERE (s.review_mode IN ('company','both')) AND s.status=?
+  AND {$reviewableCond}
 ORDER BY s.id DESC
 LIMIT 200
 ";
@@ -87,7 +95,8 @@ LIMIT 200
 $st = $conn->prepare($sql);
 if(!$st) json_out(["ok"=>false,"error"=>"SQL_FAILED"], 500);
 
-$st->bind_param("s", $status);
+$bindArgs = array_merge([$status], $reviewableVals);
+$st->bind_param("s" . $reviewableTypes, ...$bindArgs);
 $st->execute();
 $rs = $st->get_result();
 

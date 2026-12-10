@@ -75,6 +75,14 @@ $st->close();
 
 if(!$row) json_out(["ok"=>false,"error"=>"SUBMISSION_NOT_FOUND"], 404);
 
+// Ownership: only a partner allowed to review this Phase 2 project may
+// submit the company review (lib/phase2_review_access.php). Checked before
+// anything about the submission's state is revealed or changed.
+require_once __DIR__ . "/../lib/phase2_review_access.php";
+if (!qoyne_phase2_company_can_review($conn, qoyne_phase2_session_company_id($conn), (int)$row["project_id"])) {
+  json_out(["ok"=>false,"error"=>"FORBIDDEN_NOT_PROJECT_REVIEWER","message"=>"Your company is not a reviewer for this Phase 2 project."], 403);
+}
+
 $student_id = (int)$row["user_id"];
 $project_id = (int)$row["project_id"];
 $base_coins = (int)($row["base_coins"] ?? 2000);

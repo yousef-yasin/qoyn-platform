@@ -1479,6 +1479,16 @@ if (!$proj) {
   json_out(["ok"=>false,"error"=>"PROJECT_NOT_FOUND"], 404);
 }
 
+// Stage 1 (D1/D5, APPROVED): regenerating the task breakdown DELETEs every
+// phase3_tasks row of this project -- refuse when students have already
+// submitted work or the company has reviewed/selected it. Checked here,
+// before the (long) AI calls, and re-checked right before the first write.
+$protectedWork = phase3_find_protected_work($conn, $project_id);
+if ($protectedWork["protected"]) {
+  [$pwCode, $pwBody] = phase3_protected_work_refusal($protectedWork, "Task regeneration");
+  json_out($pwBody, $pwCode);
+}
+
 /**
  * 1b) Opportunity context (next product-flow link) — when this project
  * was committed from a company Opportunity, that Opportunity's Career
@@ -2163,6 +2173,25 @@ $architect["tasks"] = $tasks; // re-sync: $architect["tasks"] was captured by va
 
 $architect_json = json_encode($architect, JSON_UNESCAPED_UNICODE);
 $tasks_json = json_encode($tasks, JSON_UNESCAPED_UNICODE);
+
+// Stage 1 (R1/R4 fix): hold the per-project lock (shared with Auto Assign,
+// Convert to QOYN, submissions, reviews and selections) from the re-check
+// below through the rewrite of this project's tasks; released at shutdown or
+// by the server when the connection closes. Taken only now -- after the long
+// AI calls -- so no other operation ever waits on the AI.
+if (phase3_project_lock($conn, $project_id) === false) {
+  [$pwCode, $pwBody] = phase3_project_busy_refusal("Task regeneration");
+  json_out($pwBody, $pwCode);
+}
+
+// Stage 1 (D1/D5): re-check immediately before the first write (the UPDATE
+// below, then DELETE FROM phase3_tasks), in case work was submitted or
+// reviewed while the AI calls above were running. Nothing written yet.
+$protectedWork = phase3_find_protected_work($conn, $project_id);
+if ($protectedWork["protected"]) {
+  [$pwCode, $pwBody] = phase3_protected_work_refusal($protectedWork, "Task regeneration");
+  json_out($pwBody, $pwCode);
+}
 
 // 5) حفظ architect_json + tasks_json + status
 // M0 (Company Approval Gate, spec §29 "Task Regeneration"): regenerating

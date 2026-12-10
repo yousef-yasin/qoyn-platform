@@ -128,3 +128,67 @@ if (!function_exists("qoyne_require_internal_token")) {
     }
   }
 }
+
+// Base URL (no trailing slash) of THIS backend instance for loopback worker
+// nudges, e.g. "http://127.0.0.1:8099/utbn-backend". BACKEND_INTERNAL_URL in
+// .env wins (reverse-proxy / HTTPS setups); otherwise it is derived from the
+// request being served (loopback + its SERVER_PORT + the path before /api/),
+// so a nudge always reaches the same instance -- and therefore the same .env
+// and database -- that queued the job. There is deliberately no hardcoded
+// default: with neither available (e.g. CLI) it returns "" and callers skip
+// the nudge; the job stays queued for the next worker run.
+if (!function_exists("qoyne_backend_internal_base_url")) {
+  function qoyne_backend_internal_base_url(?array $server = null): string {
+    $env = qoyne_service_urls_parsed_env();
+    $url = trim((string)(getenv("BACKEND_INTERNAL_URL") ?: ($env["BACKEND_INTERNAL_URL"] ?? "")));
+    if ($url !== "") return rtrim($url, "/");
+
+    $server = $server ?? $_SERVER;
+    $port = (int)($server["SERVER_PORT"] ?? 0);
+    $script = str_replace("\\", "/", (string)($server["SCRIPT_NAME"] ?? ""));
+    $at = strpos($script, "/api/");
+    if ($port <= 0 || $at === false) return "";
+    $https = !empty($server["HTTPS"]) && $server["HTTPS"] !== "off";
+    $scheme = $https ? "https" : "http";
+    $portPart = (($https && $port === 443) || (!$https && $port === 80)) ? "" : ":{$port}";
+    return "{$scheme}://127.0.0.1{$portPart}" . substr($script, 0, $at);
+  }
+}
+
+// Best-effort, non-blocking "process the queue now" nudge to an internal
+// worker (e.g. "api/student_refresh_worker.php"), sent with the
+// X-Internal-Token the workers require. Losing it is harmless: the job stays
+// queued. Returns the URL it targeted ("" when skipped), for tests.
+if (!function_exists("qoyne_nudge_internal_worker")) {
+  function qoyne_nudge_internal_worker(string $workerPath): string {
+    if (!function_exists("curl_init")) return "";
+    $base = qoyne_backend_internal_base_url();
+    if ($base === "") return "";
+    $env = qoyne_service_urls_parsed_env();
+    $token = trim((string)(getenv("INTERNAL_API_TOKEN") ?: ($env["INTERNAL_API_TOKEN"] ?? "")));
+    $url = $base . "/" . ltrim($workerPath, "/");
+    $seam = $GLOBALS["QOYNE_TEST_NUDGE"] ?? null;          // tests only
+    if (PHP_SAPI === "cli" && is_callable($seam)) { $seam($url, $token); return $url; }
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [
+      CURLOPT_POST => true,
+      // An explicit (empty) body: with CURLOPT_POST alone curl waits to stream
+      // a body until the timeout, so the worker only ever saw an incomplete
+      // request ("Unexpected EOF") and never ran.
+      CURLOPT_POSTFIELDS => "",
+      CURLOPT_RETURNTRANSFER => true,
+      CURLOPT_TIMEOUT_MS => 300,
+      CURLOPT_CONNECTTIMEOUT_MS => 300,
+      CURLOPT_HTTPHEADER => ["X-Internal-Token: " . $token, "Content-Length: 0"],
+    ]);
+    $host = strtolower((string)parse_url($url, PHP_URL_HOST));
+    if (in_array($host, ["127.0.0.1", "localhost", "[::1]", "::1"], true)) {
+      // self-signed local HTTPS only; never relaxed for a remote host
+      curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 0);
+      curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+    }
+    @curl_exec($ch);
+    curl_close($ch);
+    return $url;
+  }
+}

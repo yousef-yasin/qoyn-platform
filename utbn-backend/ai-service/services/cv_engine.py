@@ -3,6 +3,7 @@ import re
 import fitz
 from docx import Document
 import spacy
+from qoyn_skill_intelligence import SkillExtractor
 
 nlp = spacy.load("en_core_web_sm")
 
@@ -20,6 +21,27 @@ ROLE_REQUIREMENTS = {
     "pentester": ["networking", "security", "sql", "linux"],
     "algorithm_engineer": ["python", "numpy", "machine learning"]
 }
+
+# Skill matching uses qoyn_skill_intelligence (token-boundary aliases) instead of
+# plain substring checks, which fired on "digital" -> git and missed
+# "sklearn"/"ML"/"JS". Output stays limited to the KNOWN_SKILLS names above:
+# taxonomy ids outside this map are not reported.
+_SKILL_ID_TO_KNOWN = {
+    "python": "python", "sql": "sql", "machine_learning": "machine learning",
+    "deep_learning": "deep learning", "javascript": "javascript", "html": "html",
+    "css": "css", "php": "php", "mysql": "mysql", "tensorflow": "tensorflow",
+    "scikit_learn": "scikit-learn", "pandas": "pandas", "numpy": "numpy",
+    "networking": "networking", "cybersecurity": "security", "api": "rest api",
+    "fastapi": "fastapi", "flask": "flask", "docker": "docker", "git": "git",
+    "github": "github", "linux": "linux",
+}
+_skill_extractor = SkillExtractor(max_evidence=1_000_000)
+# Only the implications the substring check already gave ("sql" inside "mysql",
+# "git" inside "github"); other taxonomy implications are not applied.
+_KEPT_IMPLICATIONS = {"mysql": "sql", "github": "git"}
+# The extractor skips "github" glued to ".com"; the substring check counted
+# GitHub profile links, so they still count.
+_GITHUB_LINK = re.compile(r"(?<![\w+#])github\.(?:com|io)\b", re.IGNORECASE)
 
 def extract_text_from_file(path: str) -> str:
     p = Path(path)
@@ -45,12 +67,22 @@ def extract_text_from_file(path: str) -> str:
     return ""
 
 def extract_skills_spacy(text: str):
-    t = text.lower()
     found = set()
 
-    for skill in KNOWN_SKILLS:
-        if skill in t:
-            found.add(skill)
+    detected = set()
+    for m in _skill_extractor.extract(text):
+        # The taxonomy's "api" id also matches bare "API"; the reported name is
+        # "rest api", so only REST mentions count (as before).
+        if m.skill_id == "api" and not any("rest" in e["text"].lower() for e in m.evidence):
+            continue
+        detected.add(m.skill_id)
+    if _GITHUB_LINK.search(text or ""):
+        detected.add("github")
+    detected |= {_KEPT_IMPLICATIONS[s] for s in detected if s in _KEPT_IMPLICATIONS}
+    for skill_id in detected:
+        name = _SKILL_ID_TO_KNOWN.get(skill_id)
+        if name:
+            found.add(name)
 
     doc = nlp(text)
     for ent in doc.ents:
@@ -59,6 +91,21 @@ def extract_skills_spacy(text: str):
             found.add(val)
 
     return sorted(found)
+
+def extract_all_skill_names(text: str):
+    """Every taxonomy skill found in the CV, as display names ("React",
+    "Node.js", "Tailwind CSS"), most-mentioned first. extract_skills_spacy()
+    keeps its narrower KNOWN_SKILLS output for the role-score formula; this
+    full list is what gets stored on the student's profile, so CV skills
+    outside those 22 (React, Laravel, MongoDB...) are no longer discarded."""
+    names = []
+    for m in _skill_extractor.extract(text or ""):
+        if m.skill_id == "api" and not any("rest" in e["text"].lower() for e in m.evidence):
+            continue
+        names.append(m.name)
+    if _GITHUB_LINK.search(text or "") and "GitHub" not in names:
+        names.append("GitHub")
+    return names
 
 def extract_sections(text: str):
     lower = text.lower()

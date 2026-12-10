@@ -250,6 +250,8 @@ if ($full_name !== "") {
     @media(max-width:1100px){.hero{grid-template-columns:1fr;text-align:left}.grid-top,.grid-main{grid-template-columns:1fr}.factor-grid,.steps{grid-template-columns:1fr 1fr}.status{max-width:100%}.score-wrap{order:2}.status{order:3}}
     @media(max-width:700px){.page{padding:120px 16px 40px}.nav-wrap{padding:12px 14px;background:rgba(255,255,255,.94);backdrop-filter:blur(10px);box-shadow:0 10px 30px rgba(0,0,0,.08)}.nav{gap:10px}.nav-links{gap:8px}.nav-links a{font-size:14px;padding:9px 12px}.logo{font-size:30px}.hero{padding:24px}.hero h1{font-size:32px}.factor-grid,.steps{grid-template-columns:1fr}.action-card,.data-card{grid-template-columns:1fr}.target{justify-self:start}.ring{width:190px;height:190px}.ring:after{width:140px;height:140px}.score-text b{font-size:46px}}
   </style>
+  <!-- Phone header layout (see the file's header comment). -->
+  <link rel="stylesheet" href="assets/css/mobile-header.css">
 </head>
 <body>
   <header class="nav-wrap" id="navWrap">

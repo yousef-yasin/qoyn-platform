@@ -40,6 +40,8 @@ $avatar_url = qoyn_avatar_url(qoyn_get_avatar_path($conn, $user_id));
   <script defer src="assets/js/avatar.js"></script>
   <script defer src="assets/js/portfolio-render.js"></script>
   <script defer src="assets/js/portfolio.js"></script>
+  <script defer src="assets/js/skill_names.js"></script>
+  <script defer src="assets/js/job_simulator.js"></script>
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1492,6 +1494,25 @@ main.page .section-band {
 
 
   </style>
+  <!-- Horizontal-overflow fixes (2026-12-05). Each rule names the element that
+       made the page wider than the viewport; nothing is clipped or hidden. -->
+  <style id="overflow-fixes">
+    /* Hero avatar column is nudged 50px toward the text. In RTL the column
+       sits on the left edge, so the same nudge pushed it off-screen: mirror it.
+       On one-column layouts (<=900px) the nudge is dropped. */
+    [dir="rtl"] .hero-right { transform: translateX(50px); }
+    /* Technology icons: 7 x 40px + 30px gaps = 460px in one row; let them wrap. */
+    .technologies-block { max-width: 100%; }
+    .technologies-icons { flex-wrap: wrap; gap: 18px 30px; }
+    /* Skill groups had min-width:420px, wider than a phone screen. */
+    #skillsPanel .skill-group-card { min-width: min(420px, 100%); max-width: 100% !important; }
+    @media (max-width: 900px) {
+      .hero-right, [dir="rtl"] .hero-right { transform: none; }
+      .hero-right .avatar-circle { left: 0; top: 0; }
+    }
+  </style>
+  <!-- Phone header layout (see the file's header comment). -->
+  <link rel="stylesheet" href="assets/css/mobile-header.css">
 </head>
 <body>
 
@@ -2029,6 +2050,51 @@ main.page .section-band {
         <span data-i18n="portfolio_no_skills_desc">Skills detected from your coursework and verified through graded projects will appear here.</span>
       </div>
     </section>
+
+    <!-- CV analysis: upload a CV -> skills go to the profile (api/job_simulator_*.php) -->
+    <section class="sim-section tight" id="cvAnalysis">
+      <div class="sim-section-head left reveal">
+        <h2 data-i18n="cv_sim_title">Analyze your CV</h2>
+        <p class="placeholder-note" data-i18n="cv_sim_desc">Upload your CV and we will detect your skills, add them to your profile, and score your readiness for a role.</p>
+      </div>
+      <form class="cv-sim-card" id="cvSimForm" novalidate>
+        <div class="cv-sim-grid">
+          <label class="cv-sim-field">
+            <span data-i18n="cv_sim_role">Target role</span>
+            <select id="role_key" class="form-select">
+              <option value="fullstack" data-i18n="cv_sim_role_fullstack">Full-Stack Developer</option>
+              <option value="ml_engineer" data-i18n="cv_sim_role_ml_engineer">Machine Learning Engineer</option>
+              <option value="pentester" data-i18n="cv_sim_role_pentester">Penetration Tester</option>
+              <option value="algorithm_engineer" data-i18n="cv_sim_role_algorithm_engineer">Algorithm Engineer</option>
+            </select>
+          </label>
+          <label class="cv-sim-field">
+            <span data-i18n="cv_sim_file">CV (PDF or DOCX, max 10 MB)</span>
+            <input type="file" id="cv_file" class="form-control" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+          </label>
+          <label class="cv-sim-field">
+            <span data-i18n="cv_sim_github">GitHub project URL (optional)</span>
+            <input type="url" id="github_url" class="form-control" placeholder="https://github.com/you/project" maxlength="300">
+          </label>
+        </div>
+        <button type="submit" class="btn btn-dark cv-sim-btn" id="startBtn" data-i18n="cv_sim_start">Analyze CV</button>
+        <div class="cv-sim-result" id="result" role="status" aria-live="polite" style="display:none"></div>
+      </form>
+    </section>
+    <style>
+      .cv-sim-card{background:#fff;border:1px solid rgba(0,0,0,.08);border-radius:18px;padding:22px;box-shadow:0 6px 24px rgba(0,0,0,.04)}
+      .cv-sim-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-bottom:16px}
+      .cv-sim-field{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:.92rem}
+      .cv-sim-btn{border-radius:12px;padding:10px 20px}
+      .cv-sim-btn[disabled]{opacity:.6}
+      .cv-sim-result{margin-top:16px;padding:14px 16px;border-radius:14px;background:#f6f7f9;font-size:.95rem}
+      .cv-sim-result.err{background:#fdecec;color:#8a1f1f}
+      .cv-sim-chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
+      .cv-sim-chip{background:#111;color:#fff;border-radius:999px;padding:3px 11px;font-size:.82rem}
+      .cv-sim-chip.miss{background:#fff;color:#111;border:1px solid #ccc}
+      .cv-sim-scores{display:flex;flex-wrap:wrap;gap:18px;margin:4px 0 10px}
+      .cv-sim-scores b{font-size:1.15rem;display:block}
+    </style>
 
     <!-- 6. Learning Path -->
     <section class="sim-section tight">

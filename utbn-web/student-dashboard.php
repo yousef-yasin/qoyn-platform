@@ -1758,6 +1758,36 @@ $avatar_url = qoyn_avatar_url(qoyn_get_avatar_path($conn, $user_id));
   </style>
 
   <script src="assets/js/i18n.js"></script>
+  <!-- Horizontal-overflow fixes (2026-12-05). The hero kept its two desktop
+       columns and a 490px artwork on phones, making the page ~800px wide. -->
+  <style id="overflow-fixes">
+    @media (max-width: 980px){
+      /* Stack the title and the artwork instead of squeezing two columns. */
+      .home-grid{ grid-template-columns: minmax(0, 1fr); }
+      /* The circle already shrinks to 340px here; its frame and the two
+         490px person layers did not, and stuck out of the screen. */
+      .circle-wrap{ width: 340px; height: 340px; }
+      .circle .hero-in,
+      .circle-wrap .hero-top{ width: 340px; bottom: -97px; }
+    }
+    @media (max-width: 640px){
+      .hero-visual{ height: 360px; }
+      .circle-wrap{ width: 280px; height: 280px; }
+      .circle{ width: 280px; height: 280px; }
+      .circle .hero-in,
+      .circle-wrap .hero-top{ width: 280px; bottom: -80px; }
+      .coin{ width: 48px; }
+      .coin.coin-right{ right: -8px; }
+      .coin.coin-left{ left: -4px; }
+      .coin.coin-left-top{ left: -6px; }
+      .coins-badge{ right: 0; padding: 10px 14px; gap: 8px; }
+      /* Footer kept 3 columns + 80px gaps on phones (role-select.php and
+         company.php already stack it); stack it here too. */
+      .footer2-grid{ grid-template-columns: minmax(0, 1fr); gap: 28px; }
+    }
+  </style>
+  <!-- Phone header layout (see the file's header comment). -->
+  <link rel="stylesheet" href="assets/css/mobile-header.css">
 </head>
 
 <body>

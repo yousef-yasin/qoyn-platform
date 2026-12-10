@@ -76,6 +76,16 @@ $project_id = (int)$tracked["project_id"];
 $task_id = (int)$tracked["task_id"];
 $student_id = (int)$tracked["student_id"];
 
+// Stage 1 (R1/R2 fix): take the per-project lock BEFORE any write (PR status, team lookup, submission), so
+// a merge that arrives while Auto Assign / Task Architect / Convert is
+// rebuilding this project waits for it instead of seeing a half-rebuilt
+// project (previously: TEAM_NOT_FOUND -> event silently dropped). Short wait
+// (GitHub times deliveries out at 10 s); if still busy, answer 503 so the
+// delivery is marked failed and can be redelivered -- nothing was written.
+if (phase3_project_lock($conn, $project_id, 8) === false) {
+  json_out(["ok" => false, "error" => "PROJECT_BUSY"], 503);
+}
+
 if ($tracked["status"] !== "MERGED") {
   $up = $conn->prepare("UPDATE phase3_task_prs SET status='MERGED', merged_at=NOW() WHERE repo_full_name=? AND pr_number=?");
   $up->bind_param("si", $repoFullName, $prNumber);
@@ -107,8 +117,16 @@ $rec = phase3_record_task_submission(
   $prHtmlUrl,
   "",
   "Submitted automatically via merged GitHub PR #{$prNumber}.",
-  "GITHUB_PR_MERGE"
+  "GITHUB_PR_MERGE",
+  // Stage 1 (R2 fix): same ownership rule as task_submit / github_submit and
+  // as task_pr_create (a PR is opened for the task's ASSIGNED student). If a
+  // re-run of Auto Assign moved this task to another student, the merge is
+  // not attributable: answered 200 below (redelivery would not change that).
+  true
 );
+if (($rec["error"] ?? "") === "SUBMISSION_STATE_CHANGED") {
+  error_log("[github_webhook] PR #{$prNumber} merged but task {$task_id} is no longer assigned to its PR author; not recorded");
+}
 
 // TASK_ALREADY_SUBMITTED is expected on webhook redelivery (GitHub retries
 // deliveries) or if the student had already submitted manually -- either

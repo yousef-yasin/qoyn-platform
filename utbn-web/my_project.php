@@ -1996,10 +1996,16 @@ body{font-family:"Poppins",Arial,sans-serif!important;} h1,h2,h3,b,.qoyn-logo{fo
     return esc(STACK_ICONS[(name || "").toString().trim().toLowerCase()] || "‹/›");
   }
 
-  function setPhase3CtaVisible(total){
+  // Backend rule (coins.php phase3_eligible): coins over the gate OR a passed
+  // Phase 2 project. Remembered so later coin-only refreshes don't hide the
+  // button; without it (older backend) the coin threshold alone applies.
+  let phase3Eligible = false;
+  function setPhase3CtaVisible(total, eligible){
   const btn = el("goPhase3TopBtn");
   if(!btn) return;
-  btn.style.display = Number(total) >= PHASE3_REQUIRED_COINS ? "inline-flex" : "none";
+  if(eligible === true) phase3Eligible = true;
+  const ok = phase3Eligible || Number(total) >= PHASE3_REQUIRED_COINS;
+  btn.style.display = ok ? "inline-flex" : "none";
 }
 
   function updateWelcomeStats(total){
@@ -2020,7 +2026,7 @@ body{font-family:"Poppins",Arial,sans-serif!important;} h1,h2,h3,b,.qoyn-logo{fo
       const coins = await fetch(`${API_BASE}/coins.php?_t=${Date.now()}`, {credentials:"include"});
       const j = await coins.json();
       const total = parseInt(j.coins_total || "0", 10);
-      setPhase3CtaVisible(total);
+      setPhase3CtaVisible(total, j.phase3_eligible);
       updateWelcomeStats(total);
     }catch(e){
       console.error("phase3 cta error", e);

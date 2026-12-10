@@ -869,6 +869,8 @@ a,button,input,select{
   .topbar-left{flex-direction:column}
 }
 </style>
+  <!-- Phone header layout (see the file's header comment). -->
+  <link rel="stylesheet" href="assets/css/mobile-header.css">
 </head>
 
 <body>

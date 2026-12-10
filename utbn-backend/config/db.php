@@ -34,4 +34,4 @@ if ($conn->connect_error) {
   echo json_encode(["error" => "DB_CONNECTION_FAILED"], JSON_UNESCAPED_UNICODE);
   exit;
 }
-$conn->set_charset("utf8mb4");
+$conn->set_charset("utf8mb4"); qoyne_align_php_timezone_to_db($conn);  // PHP clock = MySQL clock (lib/db_credentials.php)

@@ -18,11 +18,19 @@ if (($_SESSION["role"] ?? "") !== "partner") { http_response_code(403); echo "FO
 $submission_id = (int)($_GET["submission_id"] ?? 0);
 if ($submission_id <= 0) { http_response_code(400); echo "MISSING_SUBMISSION_ID"; exit; }
 
-$st = $conn->prepare("SELECT artifact_zip FROM phase2_submissions WHERE id=? LIMIT 1");
+$st = $conn->prepare("SELECT artifact_zip, project_id FROM phase2_submissions WHERE id=? LIMIT 1");
 $st->bind_param("i", $submission_id);
 $st->execute();
 $row = $st->get_result()->fetch_assoc();
 $st->close();
+
+// Only partners allowed to review this project may download it
+// (lib/phase2_review_access.php). Same answer for "not yours" and
+// "does not exist", so submission ids cannot be probed.
+require_once __DIR__ . "/../lib/phase2_review_access.php";
+if (!$row || !qoyne_phase2_company_can_review($conn, qoyne_phase2_session_company_id($conn), (int)$row["project_id"])) {
+  http_response_code(404); echo "NOT_FOUND"; exit;
+}
 
 $rel = (string)($row["artifact_zip"] ?? "");
 if ($rel === "") { http_response_code(404); echo "NO_ZIP"; exit; }

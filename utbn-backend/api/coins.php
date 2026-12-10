@@ -108,10 +108,18 @@ if ($st) {
 // اعتمد فقط رصيد المستخدم من جدول users
 $coins_total = $coins_user;
 
+// Phase 3 eligibility (coins OR a passed Phase 2 project), same rule Auto
+// Assign uses -- additive fields; existing consumers are unaffected.
+require_once __DIR__ . "/../lib/student_progress.php";
+$p3 = qoyne_student_phase3_eligibility($conn, $user_id);
+
 echo json_encode([
   "ok" => true,
   "user_id" => $user_id,
   "coins_total" => $coins_total,
+  "phase3_eligible" => $p3["eligible"],
+  "phase3_eligible_via" => $p3["via"],
+  "phase3_coin_gate" => $p3["coin_gate"],
   "breakdown" => [
     "users_coins" => $coins_user,
     "video_rewards" => $coins_video,

@@ -59,6 +59,10 @@ function qoyne_gemini_parsed_env(): array {
         if ($key !== '') $parsed[$key] = $value;
     }
 
+    // Tests only (CLI): override individual keys without touching .env.
+    if (PHP_SAPI === 'cli' && is_array($GLOBALS['QOYNE_GEMINI_TEST_ENV'] ?? null)) {
+        $parsed = array_merge($parsed, $GLOBALS['QOYNE_GEMINI_TEST_ENV']);
+    }
     return $parsed;
 }
 
@@ -275,6 +279,59 @@ function qoyne_gemini_pick_best_model(array $models): ?string {
     return $candidates[0];
 }
 
+/**
+ * Optional GEMINI_FALLBACK_MODEL (.env). Used only when the configured
+ * GEMINI_MODEL is unresponsive at the transport level (connection accepted,
+ * no HTTP response before the timeout) -- seen with a listed model that
+ * never answered while other models on the same key answered in seconds.
+ * Without it, behaviour is unchanged.
+ */
+function qoyne_gemini_fallback_model(): string {
+    $m = trim((string)(qoyne_gemini_parsed_env()['GEMINI_FALLBACK_MODEL'] ?? ''));
+    if ($m === '') return '';
+    return (strpos($m, 'models/') === 0) ? $m : ('models/' . $m);
+}
+
+const QOYNE_GEMINI_UNRESPONSIVE_TTL = 600; // seconds a hanging model is skipped
+
+function qoyne_gemini_unresponsive_path(): string {
+    return dirname(qoyne_gemini_model_cache_path()) . '/gemini_unresponsive.json';
+}
+
+/** True for a transport failure with no HTTP response at all (timeout / connection reset). */
+function qoyne_gemini_is_transport_failure(array $out): bool {
+    return !($out['__ok'] ?? false) && (int)($out['__code'] ?? 0) === 0 && !empty($out['__err']);
+}
+
+function qoyne_gemini_mark_unresponsive(string $model): void {
+    $p = qoyne_gemini_unresponsive_path();
+    $data = json_decode((string)@file_get_contents($p), true);
+    if (!is_array($data)) $data = [];
+    $data[$model] = time();
+    @file_put_contents($p, json_encode($data), LOCK_EX);
+    error_log("[gemini_client] model {$model} unresponsive; using GEMINI_FALLBACK_MODEL for " . QOYNE_GEMINI_UNRESPONSIVE_TTL . "s");
+}
+
+function qoyne_gemini_model_unresponsive(string $model): bool {
+    $data = json_decode((string)@file_get_contents(qoyne_gemini_unresponsive_path()), true);
+    $ts = is_array($data) ? (int)($data[$model] ?? 0) : 0;
+    return $ts > 0 && (time() - $ts) < QOYNE_GEMINI_UNRESPONSIVE_TTL;
+}
+
+/**
+ * The configured model, or GEMINI_FALLBACK_MODEL while the configured one is
+ * marked unresponsive. Same shape as qoyne_gemini_resolve_model().
+ */
+function qoyne_gemini_effective_model(string $apiKey): array {
+    $resolved = qoyne_gemini_resolve_model($apiKey, qoyne_gemini_configured_model());
+    $fallback = qoyne_gemini_fallback_model();
+    if ($resolved['forced'] && $fallback !== '' && $fallback !== $resolved['model']
+        && qoyne_gemini_model_unresponsive($resolved['model'])) {
+        return ['apiVersion' => $resolved['apiVersion'], 'model' => $fallback, 'forced' => true, 'fallback' => true];
+    }
+    return $resolved;
+}
+
 function qoyne_gemini_resolve_model(string $apiKey, string $forcedModel = ''): array {
     $forced = trim($forcedModel);
     if ($forced !== '') {
@@ -326,19 +383,30 @@ function qoyne_gemini_ask(string $prompt, array $priorTurns = [], int $timeoutSe
         return ['ok' => false, 'text' => null, 'error' => 'GEMINI_API_KEY_MISSING', 'model' => null];
     }
 
-    $forcedModel = qoyne_gemini_configured_model();
-    $resolved = qoyne_gemini_resolve_model($apiKey, $forcedModel);
+    $resolved = qoyne_gemini_effective_model($apiKey);
     $apiVersion = $resolved['apiVersion'];
     $model = $resolved['model'];
 
     $contents = qoyne_gemini_contents($prompt, $priorTurns);
 
     $call = function (string $apiVersion, string $model) use ($apiKey, $contents, $timeoutSeconds) {
+        $seam = $GLOBALS['QOYNE_GEMINI_TEST_HTTP'] ?? null;   // tests only: fake transport
+        if (is_callable($seam)) return $seam($model);
         [$url, $payload] = qoyne_gemini_request($apiVersion, $model, $apiKey, $contents);
         return qoyne_http_post_json($url, $payload, $timeoutSeconds);
     };
 
     $out = $call($apiVersion, $model);
+
+    // Configured model accepted the connection but never answered: mark it
+    // and fail over once to GEMINI_FALLBACK_MODEL (if configured).
+    $fallback = qoyne_gemini_fallback_model();
+    if (qoyne_gemini_is_transport_failure($out) && !empty($resolved['forced']) && empty($resolved['fallback'])
+        && $fallback !== '' && $fallback !== $model) {
+        qoyne_gemini_mark_unresponsive($model);
+        $model = $fallback;
+        $out = $call($apiVersion, $model);
+    }
 
     if (qoyne_gemini_needs_model_retry($out)) {
         @unlink(qoyne_gemini_model_cache_path());
@@ -414,10 +482,25 @@ function qoyne_gemini_result_from_response(array $out, string $model): array {
 
     $text = qoyne_gemini_extract_text($out);
     if (!$text) {
-        return ['ok' => false, 'text' => null, 'error' => 'GEMINI_EMPTY_RESPONSE', 'model' => $model];
+        return ['ok' => false, 'text' => null, 'error' => 'GEMINI_EMPTY_RESPONSE', 'model' => $model] + qoyne_gemini_usage($out);
     }
 
-    return ['ok' => true, 'text' => $text, 'error' => null, 'model' => $model];
+    return ['ok' => true, 'text' => $text, 'error' => null, 'model' => $model] + qoyne_gemini_usage($out);
+}
+
+/**
+ * Token counts Gemini reports in usageMetadata (null when absent). Additive
+ * fields on qoyne_gemini_ask()'s result -- existing callers ignore them.
+ */
+function qoyne_gemini_usage(array $out): array {
+    $u = is_array($out['usageMetadata'] ?? null) ? $out['usageMetadata'] : [];
+    $n = fn(string $k) => isset($u[$k]) && is_numeric($u[$k]) ? (int)$u[$k] : null;
+    return [
+        'prompt_tokens' => $n('promptTokenCount'),
+        'output_tokens' => $n('candidatesTokenCount'),
+        'thoughts_tokens' => $n('thoughtsTokenCount'),
+        'total_tokens' => $n('totalTokenCount'),
+    ];
 }
 
 /**
@@ -442,7 +525,8 @@ function qoyne_gemini_ask_many(array $prompts, int $timeoutSeconds = 30, ?callab
         foreach ($prompts as $k => $_) $emit($k, ['ok' => false, 'text' => null, 'error' => 'GEMINI_API_KEY_MISSING', 'model' => null]);
         return $results;
     }
-    $resolved = qoyne_gemini_resolve_model($apiKey, qoyne_gemini_configured_model());
+    $resolved = qoyne_gemini_effective_model($apiKey);
+    $markedUnresponsive = false;
 
     $mh = curl_multi_init();
     $keyOf = [];
@@ -464,6 +548,13 @@ function qoyne_gemini_ask_many(array $prompts, int $timeoutSeconds = 30, ?callab
             $res = curl_multi_getcontent($ch);
             curl_multi_remove_handle($mh, $ch);
             $out = qoyne_http_post_json_result($ch, $res, $retryAfter[$k], $err);
+            // No in-call retry here (callers own retry policy), but remember a
+            // hanging configured model so the caller's next attempt uses the fallback.
+            if (!$markedUnresponsive && qoyne_gemini_is_transport_failure($out) && !empty($resolved['forced'])
+                && empty($resolved['fallback']) && qoyne_gemini_fallback_model() !== '' && qoyne_gemini_fallback_model() !== $resolved['model']) {
+                qoyne_gemini_mark_unresponsive($resolved['model']);
+                $markedUnresponsive = true;
+            }
             $emit($k, qoyne_gemini_needs_model_retry($out)
                 ? qoyne_gemini_ask($prompts[$k], [], $timeoutSeconds)
                 : qoyne_gemini_result_from_response($out, $resolved['model']));

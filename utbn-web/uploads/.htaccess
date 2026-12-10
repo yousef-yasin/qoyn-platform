@@ -36,3 +36,17 @@
         Deny from all
     </IfModule>
 </FilesMatch>
+
+# QOYN (2026-12-10, approved option A): database dumps (*.sql) in this
+# folder must never be downloadable. Files are kept in place; only HTTP
+# access is denied. Backup of the previous file: C:\QOYN-test\backups\
+# xampp-htdocs-utbn-web-uploads.htaccess.before-sql-block-20261210-212358
+<FilesMatch "(?i)\.sql$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>

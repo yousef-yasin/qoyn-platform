@@ -600,6 +600,7 @@ function __hdr_active(string $key, string $active): string {
   .qoyn-shared-header .lang-switch{ width:90px; }
 }
 </style>
+<link rel="stylesheet" href="assets/css/mobile-header.css">
 
 <div class="qoyn-shared-header">
   <header class="nav-wrap" id="navWrap">

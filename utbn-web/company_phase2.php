@@ -378,6 +378,12 @@ if (isset($_SESSION["role"]) && $_SESSION["role"] !== "partner") { header("Locat
   // =========================================================
   function tSafe(key, fallback){ return (typeof t === "function") ? t(key) : (fallback || key); }
 
+  // Runs from a MutationObserver on <body>, so it must only write when the
+  // text really changes: assigning textContent/innerHTML is itself a
+  // mutation, and an unconditional write re-triggered the observer forever
+  // (the tab froze while the course list showed "... Loading").
+  function setTextIfChanged(el, text){ if(el && el.textContent !== text) el.textContent = text; }
+
   function fixPhase2ArabicUI(){
     // Translate the loading/failed option to the CURRENT language, whatever
     // language company.js happened to inject it in.
@@ -385,17 +391,18 @@ if (isset($_SESSION["role"]) && $_SESSION["role"] !== "partner") { header("Locat
     if(sel){
       const opt = sel.querySelector("option");
       if(opt && (opt.textContent.includes("جاري التحميل") || opt.textContent.trim() === "... Loading")){
-        opt.textContent = tSafe("company_phase2_loading", "... Loading");
+        setTextIfChanged(opt, tSafe("company_phase2_loading", "... Loading"));
       }
       if(opt && (opt.textContent.includes("تعذر") || opt.textContent.trim() === "Failed to load")){
-        opt.textContent = tSafe("company_phase2_failed_to_load", "Failed to load");
+        setTextIfChanged(opt, tSafe("company_phase2_failed_to_load", "Failed to load"));
       }
     }
 
     // Translate save button if company.js overwrote it in Arabic.
     const saveBtn = document.getElementById("btnSavePhase2");
-    if(saveBtn && saveBtn.textContent.trim() === "حفظ Phase2"){
-      saveBtn.innerHTML = "▣ <span data-i18n=\"company_phase2_btn_save\">" + tSafe("company_phase2_btn_save", "Save Phase 2") + "</span>";
+    const saveLabel = tSafe("company_phase2_btn_save", "Save Phase 2");
+    if(saveBtn && saveBtn.textContent.trim() === "حفظ Phase2" && saveBtn.textContent.trim() !== ("▣ " + saveLabel).trim()){
+      saveBtn.innerHTML = "▣ <span data-i18n=\"company_phase2_btn_save\">" + saveLabel + "</span>";
     }
   }
 

@@ -30,11 +30,15 @@ try:
 except Exception as exc:
     raise SystemExit("pymysql is not installed. Run: pip install pymysql") from exc
 
+# Shared, fail-closed settings (ai-service/services/db_config.py): the
+# backend .env credentials, never a hardcoded root/empty/utbn_db login.
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parents[1] / "ai-service"))
+from services.db_config import mysql_config
+
 DB_CONFIG = {
-    "host": "localhost",
-    "user": "root",
-    "password": "",
-    "database": "utbn_db",
+    **mysql_config(),
     "charset": "utf8mb4",
     "cursorclass": pymysql.cursors.DictCursor,
 }

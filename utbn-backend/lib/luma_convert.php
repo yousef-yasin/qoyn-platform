@@ -24,13 +24,30 @@
 
 require_once __DIR__ . "/phase3_role_keys.php";
 require_once __DIR__ . "/student_profile_intake.php"; // qoyne_resolve_or_create_skill()
+require_once __DIR__ . "/../api/phase3/team_lib.php"; // Stage 1: phase3_find_protected_work() (function definitions only, no side effects)
 
 function qoyneP3_luma_conversion_hash(int $projectId, int $blueprintId, int $version): string {
   return hash("sha256", "{$projectId}:{$blueprintId}:{$version}");
 }
 
 /** @return array{0:int,1:array} [http_status, body] */
+// Stage 1 (R1/R4 fix): the whole conversion -- the same-version no-op check,
+// the protected-work guard and the delete/re-insert transaction -- runs under
+// the per-project lock shared with Auto Assign, Task Architect, submissions,
+// reviews and selections (api/phase3/team_lib.php). Released in finally (and by
+// the server if the connection dies). Same locked/_locked split as
+// lib/luma_orchestrator.php's step().
 function qoyneP3_luma_convert_to_qoyn(mysqli $conn, int $projectId, int $userId): array {
+  $lock = phase3_project_lock($conn, $projectId);
+  if ($lock === false) return phase3_project_busy_refusal("Convert to QOYN");
+  try {
+    return qoyneP3_luma_convert_to_qoyn_locked($conn, $projectId, $userId);
+  } finally {
+    if ($lock === "acquired") phase3_project_unlock($conn, $projectId);
+  }
+}
+
+function qoyneP3_luma_convert_to_qoyn_locked(mysqli $conn, int $projectId, int $userId): array {
   $bpStmt = $conn->prepare("SELECT id, version, blueprint_json FROM phase3_luma_blueprints WHERE project_id = ? ORDER BY version DESC LIMIT 1");
   $bpStmt->bind_param("i", $projectId);
   $bpStmt->execute();
@@ -66,6 +83,14 @@ function qoyneP3_luma_convert_to_qoyn(mysqli $conn, int $projectId, int $userId)
   $skills = is_array($blueprint["skills"] ?? null) ? $blueprint["skills"] : [];
 
   if (!$tasks) return [422, ["ok" => false, "error" => "BLUEPRINT_HAS_NO_TASKS"]];
+
+  // Stage 1 (D1/D5, APPROVED): converting a NEW blueprint version DELETEs and
+  // re-creates this project's tasks (below), exactly like re-running
+  // architect.php -- refuse when students have already submitted work or the
+  // company has reviewed/selected it. The same-version no-op above is
+  // unaffected (it writes nothing). Nothing has been written at this point.
+  $protectedWork = phase3_find_protected_work($conn, $projectId);
+  if ($protectedWork["protected"]) return phase3_protected_work_refusal($protectedWork, "Convert to QOYN");
 
   $conn->begin_transaction();
 

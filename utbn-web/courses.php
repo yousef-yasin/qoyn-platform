@@ -524,6 +524,18 @@ html[lang="ar"] .openBtn span{
   }
 }
 </style>
+  <!-- Horizontal-overflow fix (2026-12-05): the orange glow (.page-wrap:before)
+       sat at right:-120px, half outside the page, adding 120px of sideways
+       scroll on desktop. Same glow (330px circle centred 45px past the right
+       edge, fading out at 65%) drawn as a background, so it ends at the edge. -->
+  <style id="overflow-fixes">
+    .page-wrap:before{ content: none; }
+    .page-wrap{
+      background-image: radial-gradient(circle 233px at calc(100% + 45px) 165px, rgba(255,179,31,.18), rgba(255,179,31,0) 65%);
+      background-repeat: no-repeat;
+    }
+    @media (max-width: 900px){ .page-wrap{ background-image: none; } }
+  </style>
 </head>
 
 <body>
@@ -814,7 +826,8 @@ waitForI18nReady().then(loadAll);
   function updateLangUI(lang) {
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
-    langText.textContent = lang === "ar" ? "العربية" : "English";
+    // #langText belonged to the old header; the shared header has no such element.
+    if (langText) langText.textContent = lang === "ar" ? "العربية" : "English";
   }
 
   function setLangSafe(lang) {

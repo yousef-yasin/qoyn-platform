@@ -1281,6 +1281,33 @@ html[lang="ar"] .how-title-i18n{
   display:block;
 }
   </style>
+  <!-- Horizontal-overflow fixes (2026-12-05), same as student-dashboard.php:
+       the hero kept two columns and a 490px artwork on phones. -->
+  <style id="overflow-fixes">
+    @media (max-width: 980px){
+      .home-grid{ grid-template-columns: minmax(0, 1fr); }
+      .circle-wrap{ width: 340px; height: 340px; }
+      .circle .hero-in,
+      .circle-wrap .hero-top{ width: 340px; bottom: -97px; }
+      /* Step cards: full width plus a 54px offset was wider than the row. */
+      .how-row.left .how-card,
+      .how-row.right .how-card{ width: min(430px, calc(100% - 54px)); }
+    }
+    @media (max-width: 640px){
+      .hero-visual{ height: 360px; }
+      .circle-wrap{ width: 280px; height: 280px; }
+      .circle{ width: 280px; height: 280px; }
+      .circle .hero-in,
+      .circle-wrap .hero-top{ width: 280px; bottom: -80px; }
+      .coin{ width: 48px; }
+      .coin.coin-right{ right: -8px; }
+      .coin.coin-left{ left: -4px; }
+      .coin.coin-left-top{ left: -6px; }
+      .coins-badge{ right: 0; padding: 10px 14px; gap: 8px; }
+    }
+  </style>
+  <!-- Phone header layout (see the file's header comment). -->
+  <link rel="stylesheet" href="assets/css/mobile-header.css">
 </head>
 
 <body>

@@ -32,7 +32,7 @@ if ($conn->connect_error) {
   exit;
 }
 
-$conn->set_charset("utf8mb4");
+$conn->set_charset("utf8mb4"); qoyne_align_php_timezone_to_db($conn);  // PHP clock = MySQL clock (lib/db_credentials.php)
 
 // ===== Sessions (FIX: cookie path must be / so utbn-web can read it) =====
 if (session_status() === PHP_SESSION_NONE) {

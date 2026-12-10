@@ -1,6 +1,6 @@
 from pathlib import Path
 from typing import Dict, Any, Optional, List
-from services.cv_engine import extract_text_from_file, score_cv
+from services.cv_engine import extract_text_from_file, score_cv, extract_all_skill_names
 from services.project_engine import score_project
 from services.readiness_engine import compute_readiness
 from services.roadmap_engine import generate_roadmap
@@ -12,15 +12,21 @@ import requests
 import secrets as _secrets
 import uvicorn
 
-from fastapi import FastAPI, Query, HTTPException, Request
+from fastapi import FastAPI, Query, HTTPException, Request, BackgroundTasks
 from starlette.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from vector_store import upsert_document, query_similar
 from agents import context_agent, retrieval_agent, challenge_generator_agent, evaluation_agent
-from grader_v2 import build_evidence, find_app_root, detect_stack
+from grader_v2 import build_evidence, find_app_root, detect_stack, ground_grade
 from services.semantic_matching_engine import semantic_skill_match, phase3_link_requirements_semantic, phase3_dedupe_requirements
 from services.matching_engine import assign_students_to_tasks
+# Stage 1 (approved): QOE shadow capability. Isolated, OFF by default (QOYN_MATCH_ENGINE unset = greedy);
+# can never change the /phase3/match response. Guarded import: a broken QOE package cannot stop startup.
+try:
+    from services.qoe import shadow as _qoe_shadow
+except Exception:  # pragma: no cover
+    _qoe_shadow = None
 from services.skill_gap_engine import analyze_skill_gap
 from services.recommender_engine import recommend_playlists
 from services.mentor_engine import mentor_chat
@@ -607,7 +613,7 @@ def phase2_grade_project_v2(req: Phase2GradeProjectV2Req):
         )
 
         runtime_checks = ((evidence.get("runtime") or {}).get("checks") or [])
-        http_500 = any((c.get("status") == 500) for c in runtime_checks if isinstance(c, dict))
+        http_500 = any((c.get("status") == 500 and not c.get("sandbox_caused")) for c in runtime_checks if isinstance(c, dict))
 
         if has_error or ocr_bad or http_500:
             return {
@@ -629,7 +635,7 @@ def phase2_grade_project_v2(req: Phase2GradeProjectV2Req):
             for f in ocr_findings if isinstance(f, dict)
         )
         runtime_checks = ((evidence.get("runtime") or {}).get("checks") or [])
-        http_500 = any((c.get("status") == 500) for c in runtime_checks if isinstance(c, dict))
+        http_500 = any((c.get("status") == 500 and not c.get("sandbox_caused")) for c in runtime_checks if isinstance(c, dict))
         return has_error or ocr_bad or http_500
 
     try:
@@ -656,6 +662,9 @@ Evidence:
 {json.dumps(evidence, ensure_ascii=False)}
 """
         grade = call_ollama_json(prompt)
+        # Drop issues/fixes about the grading sandbox or naming files that
+        # are not in the submission (the model invented them).
+        grade = ground_grade(grade, evidence)
 
         # Security hardening (QOYN Security Audit - Finding M10): the prompt
         # above embeds submission.notes/repo_url as plain text with no
@@ -1723,12 +1732,17 @@ class Phase3MatchReq(BaseModel):
 
 
 @app.post("/phase3/match", tags=["Phase 3"])
-def phase3_match(req: Phase3MatchReq):
+def phase3_match(req: Phase3MatchReq, background_tasks: BackgroundTasks):
     """Assigns students to Phase 3 tasks using the deterministic weighted
     formula in `services/matching_engine.py` (role match 40%, skill
     overlap 30%, performance 20%, coins 5%, success history 5%) -- **not**
-    an LLM call. Called by `api/phase3/match.php`."""
-    return assign_students_to_tasks(req.students, req.tasks)
+    an LLM call. Called by `api/phase3/match.php`. The response is always
+    the greedy's; QOE shadow mode (services/qoe, off by default) only logs
+    a comparison after the response is sent."""
+    result = assign_students_to_tasks(req.students, req.tasks)
+    if _qoe_shadow is not None:
+        _qoe_shadow.schedule(background_tasks, req.students, req.tasks, result)
+    return result
 
 
 class SkillGapAnalyzeReq(BaseModel):
@@ -1928,7 +1942,7 @@ def phase3_grade_task(req: Phase3GradeTaskReq):
         has_error = any((i.get("severity") == "error") for i in static_issues if isinstance(i, dict))
 
         runtime_checks = ((evidence.get("runtime") or {}).get("checks") or [])
-        http_500 = any((c.get("status") == 500) for c in runtime_checks if isinstance(c, dict))
+        http_500 = any((c.get("status") == 500 and not c.get("sandbox_caused")) for c in runtime_checks if isinstance(c, dict))
 
         if has_error or http_500:
             return {
@@ -2407,7 +2421,11 @@ def job_simulator_analyze(req: JobSimReq):
         "project_weaknesses": project_data["weaknesses"],
         "skills": found,
         "missing_skills": missing_skills,
-        "roadmap": roadmap
+        "roadmap": roadmap,
+        # additive: full taxonomy skills + the text they came from, so the
+        # backend can store CV skills on the profile and keep the CV text
+        "all_skills": extract_all_skill_names(text),
+        "extracted_text": (text or "")[:60000],
     }
 
 

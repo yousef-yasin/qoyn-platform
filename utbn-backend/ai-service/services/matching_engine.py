@@ -17,10 +17,40 @@ def normalize_task_skills(task: Dict[str, Any]) -> Set[str]:
     if isinstance(task_skills, str):
         task_skills = tokenize_skills(task_skills)
     elif isinstance(task_skills, list):
-        task_skills = {normalize_text(str(x)) for x in task_skills if str(x).strip()}
+        # QOYN-converted tasks carry {name, level, weight} objects; legacy ones bare strings.
+        task_skills = {normalize_text(str(x.get("name", "") if isinstance(x, dict) else x)) for x in task_skills}
+        task_skills.discard("")
     else:
         task_skills = set()
     return task_skills
+
+
+_TAXONOMY = None
+
+
+def _taxonomy():
+    """M1 skill taxonomy (aliases only), loaded once; None if unavailable."""
+    global _TAXONOMY
+    if _TAXONOMY is None:
+        try:
+            from qoyn_skill_intelligence.taxonomy import load_default_taxonomy
+            _TAXONOMY = load_default_taxonomy()
+        except Exception:  # matching must never fail because of the taxonomy
+            _TAXONOMY = False
+    return _TAXONOMY or None
+
+
+def canonical_skill(name: str) -> str:
+    """Same skill under different spellings -> one key ("ReactJS", "React.js" ->
+    "react"). Exact match only: a different skill that merely contains the
+    name ("React Router", "React Forms") stays distinct."""
+    n = normalize_text(name)
+    tax = _taxonomy()
+    if tax is not None and n:
+        sid = tax.resolve(n)
+        if sid:
+            return "skill:" + sid
+    return n
 
 
 # --------------------------------------------------------------------------
@@ -110,8 +140,8 @@ def role_match_score(student: Dict[str, Any], task: Dict[str, Any]) -> float:
 
 
 def skill_overlap_score(student: Dict[str, Any], task: Dict[str, Any]) -> float:
-    student_skills = tokenize_skills(student.get("skills_text", ""))
-    task_skills = normalize_task_skills(task)
+    student_skills = {canonical_skill(s) for s in tokenize_skills(student.get("skills_text", ""))}
+    task_skills = {canonical_skill(s) for s in normalize_task_skills(task)}
 
     if not student_skills or not task_skills:
         return 0.0

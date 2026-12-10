@@ -125,6 +125,7 @@ if (($_SESSION["role"] ?? "") !== "partner") {
 
   </style>
 
+  <link rel="stylesheet" href="assets/css/mobile-header.css">
 </head>
 <body>
   <header class="nav-wrap" id="navWrap">

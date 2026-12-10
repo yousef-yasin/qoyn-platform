@@ -62,15 +62,46 @@ function qoyne_search_skills(mysqli $conn, string $query, int $limit = 20): arra
  * (spec §2 row 7 / §3.1) for a skill genuinely missing from the 14059-row
  * catalog; it never fabricates a match to an unrelated existing skill.
  */
+/**
+ * Existing catalog id for a skill name, without creating anything. Besides
+ * the exact (case-insensitive) name it accepts the same skill under another
+ * spelling: "ReactJS"/"React.js" -> React, "Node" -> Node.js, "HTML5" -> HTML
+ * (via qoyne_skill_core_name(), the rule student matching uses). Before this,
+ * every spelling variant created a new skills row, so the same skill existed
+ * several times and profile/CV/task skills stopped lining up. Lowest id wins
+ * when legacy duplicates exist, so the answer is stable.
+ */
+function qoyne_find_catalog_skill(mysqli $conn, string $rawName): ?int {
+    require_once __DIR__ . '/skill_fit.php';
+    $name = trim($rawName);
+    if ($name === '') return null;
+
+    $stmt = $conn->prepare("SELECT id FROM skills WHERE LOWER(skill_name) = LOWER(?) OR norm_name = LOWER(?) ORDER BY id LIMIT 1");
+    $stmt->bind_param("ss", $name, $name);
+    $stmt->execute();
+    $row = $stmt->get_result()->fetch_assoc();
+    if ($row) return (int)$row['id'];
+
+    static $aliases = ['html5' => 'html', 'css3' => 'css', 'golang' => 'go', 'postgres' => 'postgresql'];
+    $core = qoyne_skill_core_name($name);
+    $core = $aliases[$core] ?? $core;
+    if ($core === '') return null;
+    $coreKey = qoyne_slugify($core);
+    if ($coreKey === '') return null;
+    $keys = [$coreKey, $coreKey . '_js'];
+    $stmt = $conn->prepare("SELECT id FROM skills WHERE skill_key IN (?, ?) OR LOWER(skill_name) = ? ORDER BY id LIMIT 1");
+    $stmt->bind_param("sss", $keys[0], $keys[1], $core);
+    $stmt->execute();
+    $row = $stmt->get_result()->fetch_assoc();
+    return $row ? (int)$row['id'] : null;
+}
+
 function qoyne_resolve_or_create_skill(mysqli $conn, string $rawName): ?int {
     $name = trim($rawName);
     if ($name === '') return null;
 
-    $stmt = $conn->prepare("SELECT id FROM skills WHERE LOWER(skill_name) = LOWER(?) LIMIT 1");
-    $stmt->bind_param("s", $name);
-    $stmt->execute();
-    $row = $stmt->get_result()->fetch_assoc();
-    if ($row) return (int)$row['id'];
+    $found = qoyne_find_catalog_skill($conn, $name);
+    if ($found !== null) return $found;
 
     $key = qoyne_slugify($name);
     if ($key === '') return null;
@@ -572,4 +603,48 @@ function qoyne_get_student_profile_intake(mysqli $conn, int $studentId): array {
     $out['experiences'] = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 
     return $out;
+}
+
+/**
+ * Store the skills found in the student's CV (job simulator) on their
+ * profile, as user_skills rows with source 'cv'. Names are mapped to existing
+ * catalog skills first (qoyne_find_catalog_skill), so no duplicates are made.
+ * A skill the student already has from another source (profile wizard,
+ * course/task evidence) is left exactly as it is. Re-analysing a CV replaces
+ * the previous CV-sourced rows only. Returns the stored skill names.
+ */
+function qoyne_persist_cv_skills(mysqli $conn, int $userId, array $names): array {
+    $ids = [];
+    foreach ($names as $n) {
+        if (!is_scalar($n)) continue;
+        $n = trim((string)$n);
+        if ($n === '' || mb_strlen($n) > 120) continue;
+        $id = qoyne_resolve_or_create_skill($conn, $n);
+        if ($id !== null) $ids[$id] = $n;
+    }
+
+    $conn->begin_transaction();
+    try {
+        if ($ids) {
+            $place = implode(',', array_fill(0, count($ids), '?'));
+            $del = $conn->prepare("DELETE FROM user_skills WHERE user_id = ? AND source = 'cv' AND skill_id NOT IN ($place)");
+            $args = array_merge([$userId], array_keys($ids));
+            $del->bind_param(str_repeat('i', count($args)), ...$args);
+        } else {
+            $del = $conn->prepare("DELETE FROM user_skills WHERE user_id = ? AND source = 'cv'");
+            $del->bind_param("i", $userId);
+        }
+        $del->execute();
+
+        $ins = $conn->prepare("INSERT IGNORE INTO user_skills (user_id, skill_id, source, confidence) VALUES (?, ?, 'cv', 0.8)");
+        foreach (array_keys($ids) as $sid) {
+            $ins->bind_param("ii", $userId, $sid);
+            $ins->execute();
+        }
+        $conn->commit();
+    } catch (Throwable $e) {
+        $conn->rollback();
+        throw $e;
+    }
+    return array_values($ids);
 }

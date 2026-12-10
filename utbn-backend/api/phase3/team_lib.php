@@ -312,13 +312,192 @@ function phase3_write_skill_evidence(mysqli $conn, int $student_id, int $task_id
     if (!$ins) return;
 
     foreach ($skillNames as $name) {
-        $name = trim((string)$name);
+        // legacy tasks persist skills_json as bare strings; QOYN-converted
+        // tasks (lib/luma_convert.php) persist {name,level,weight} objects --
+        // normalise to the skill name, the same way api/phase3/my_tasks.php
+        // already does (a (string) cast of an object would create a skill
+        // literally named "Array").
+        if (is_array($name)) $name = $name["name"] ?? null;
+        if (!is_string($name)) continue;
+        $name = trim($name);
         if ($name === "") continue;
         $skillId = qoyne_resolve_or_create_skill($conn, $name);
         if (!$skillId) continue;
         $ins->bind_param("iis", $student_id, $skillId, $source);
         $ins->execute();
     }
+}
+
+/*
+|--------------------------------------------------------------------------
+| Stage 1 (D1/D5, APPROVED) -- protected-work guard.
+|
+| Auto Assign (match.php), the Task Architect (architect.php) and Convert to
+| QOYN for a new blueprint version (lib/luma_convert.php) all DELETE and
+| re-create a project's teams/assignments or tasks. Once a student has
+| submitted work, or the company has reviewed/selected it, doing that would
+| delete, reassign or reset that work (historically it already detached
+| reviews from their tasks/teams). These workflows therefore refuse to run
+| on a project that has ANY of:
+|   - a task in SUBMITTED / REVIEWED / GRADED / SELECTED / NOT_SELECTED
+|   - an assignment in WAITING_COMPANY_REVIEW / REVIEWED / SELECTED / NOT_SELECTED
+|   - a submission, partner (task) review, team review or selection row
+| Read-only (SELECT only). Fail-closed: if any check cannot run, the caller
+| is told to refuse (PROTECTION_CHECK_FAILED), never to proceed.
+| The explicit company action api/phase3/reset_students.php is deliberately
+| NOT guarded (D2): it is the confirmed, intentional reset.
+|--------------------------------------------------------------------------
+*/
+function phase3_find_protected_work(mysqli $conn, int $project_id): array {
+    $result = ["check_ok" => true, "protected" => false, "counts" => [], "tasks" => []];
+
+    $taskStatuses = "'SUBMITTED','REVIEWED','GRADED','SELECTED','NOT_SELECTED'";
+    $assignStatuses = "'WAITING_COMPANY_REVIEW','REVIEWED','SELECTED','NOT_SELECTED'";
+
+    $listQueries = [
+        "tasks" => "SELECT id AS task_id, task_code, status FROM phase3_tasks
+                    WHERE project_id=? AND UPPER(TRIM(status)) IN ({$taskStatuses}) ORDER BY id",
+        "assignments" => "SELECT task_id, task_code, status FROM phase3_task_assignments
+                          WHERE project_id=? AND UPPER(TRIM(status)) IN ({$assignStatuses}) ORDER BY task_id",
+    ];
+    $countQueries = [
+        "submissions"     => "SELECT COUNT(*) AS n FROM phase3_task_submissions WHERE project_id=?",
+        "partner_reviews" => "SELECT COUNT(*) AS n FROM phase3_partner_reviews WHERE project_id=?",
+        "team_reviews"    => "SELECT COUNT(*) AS n FROM phase3_team_reviews WHERE project_id=?",
+        "selections"      => "SELECT COUNT(*) AS n FROM phase3_task_selection WHERE project_id=?",
+    ];
+
+    $run = function (string $sql) use ($conn, $project_id) {
+        $st = $conn->prepare($sql);
+        if (!$st) return null;
+        $st->bind_param("i", $project_id);
+        if (!$st->execute()) return null;
+        $res = $st->get_result();
+        if (!$res) return null;
+        $rows = $res->fetch_all(MYSQLI_ASSOC);
+        $st->close();
+        return $rows;
+    };
+
+    $byTask = [];
+    foreach ($listQueries as $key => $sql) {
+        $rows = $run($sql);
+        if ($rows === null) { $result["check_ok"] = false; continue; }
+        $result["counts"][$key] = count($rows);
+        foreach ($rows as $r) {
+            $tid = (int)$r["task_id"];
+            $byTask[$tid] = $byTask[$tid] ?? ["task_id" => $tid, "task_code" => (string)$r["task_code"], "task_status" => null, "assignment_status" => null];
+            $byTask[$tid][$key === "tasks" ? "task_status" : "assignment_status"] = (string)$r["status"];
+        }
+    }
+    foreach ($countQueries as $key => $sql) {
+        $rows = $run($sql);
+        if ($rows === null) { $result["check_ok"] = false; continue; }
+        $result["counts"][$key] = (int)($rows[0]["n"] ?? 0);
+    }
+
+    ksort($byTask);
+    $result["tasks"] = array_values($byTask);
+    $result["protected"] = !$result["check_ok"] || array_sum($result["counts"]) > 0;
+    return $result;
+}
+
+/*
+|--------------------------------------------------------------------------
+| Stage 1 (R1/R4 fix, APPROVED) -- per-project advisory lock.
+|
+| Same MySQL named-lock pattern as lib/luma_orchestrator.php's per-run
+| worker lock (GET_LOCK/RELEASE_LOCK). Every path that destroys/rebuilds a
+| project's Phase 3 work (Auto Assign, Task Architect, Convert to QOYN) and
+| every path that creates protected work (submission incl. GitHub webhook,
+| partner review, selection) takes the SAME lock for the project, so a
+| protection check and the writes that depend on it can never interleave
+| with another of these operations. Not a transaction: it nests safely with
+| any begin_transaction() the callers already use.
+|
+| Release: explicitly (phase3_project_unlock), at script shutdown (covers
+| json_out()'s exit and fatal errors), and -- as a last resort -- by the
+| server itself when the connection closes (MySQL named locks are
+| connection-scoped), so a lock can never stay held after its request ends.
+|--------------------------------------------------------------------------
+*/
+const PHASE3_PROJECT_LOCK_TIMEOUT = 15; // seconds; the locked sections are short (no AI calls inside)
+
+function phase3_project_lock_name(int $project_id): string {
+    return "qoyne_p3_project_" . $project_id;
+}
+
+/** Returns "acquired" (now held by this call), "held" (this request already held it) or false (not obtained). */
+function phase3_project_lock(mysqli $conn, int $project_id, int $timeout = PHASE3_PROJECT_LOCK_TIMEOUT) {
+    $key = spl_object_id($conn) . ":" . $project_id;
+    if (!empty($GLOBALS["__phase3_project_locks"][$key])) return "held";
+    $name = phase3_project_lock_name($project_id);
+    $st = $conn->prepare("SELECT GET_LOCK(?, ?) AS got");
+    if (!$st) return false;
+    $st->bind_param("si", $name, $timeout);
+    if (!$st->execute()) { error_log("[phase3_project_lock] project {$project_id}: GET_LOCK failed: " . $st->error); $st->close(); return false; }
+    $res = $st->get_result();
+    $raw = $res ? ($res->fetch_assoc()["got"] ?? null) : null;
+    $st->close();
+    $got = (int)$raw;
+    if ($got !== 1) {
+        error_log("[phase3_project_lock] project {$project_id}: not obtained within {$timeout}s (GET_LOCK=" . var_export($raw, true) . ")");
+        return false;
+    }
+    $GLOBALS["__phase3_project_locks"][$key] = true;
+    register_shutdown_function(function () use ($conn, $project_id) {
+        phase3_project_unlock($conn, $project_id);
+    });
+    return "acquired";
+}
+
+function phase3_project_unlock(mysqli $conn, int $project_id): void {
+    $key = spl_object_id($conn) . ":" . $project_id;
+    if (empty($GLOBALS["__phase3_project_locks"][$key])) return;
+    unset($GLOBALS["__phase3_project_locks"][$key]);
+    try {
+        $name = phase3_project_lock_name($project_id);
+        $st = @$conn->prepare("SELECT RELEASE_LOCK(?)");
+        if ($st) {
+            $st->bind_param("s", $name);
+            $st->execute();
+            $st->get_result();
+            $st->close();
+        }
+    } catch (\Throwable $e) {
+        // connection already gone: the server released the lock with it
+    }
+}
+
+/** Refusal when the project lock could not be obtained: nothing was read-then-written. */
+function phase3_project_busy_refusal(string $action): array {
+    return [409, [
+        "ok" => false,
+        "error" => "PROJECT_BUSY",
+        "message" => "{$action} was not run because another operation on this project is in progress. Nothing was changed. Please try again in a moment.",
+    ]];
+}
+
+/**
+ * Builds the refusal for a guarded workflow: [http_code, body]. Callers
+ * json_out() it (endpoints) or return it (lib/luma_convert.php's own
+ * [status, body] contract). $action is the human name of the refused
+ * operation, e.g. "Auto Assign".
+ */
+function phase3_protected_work_refusal(array $found, string $action): array {
+    if (!($found["check_ok"] ?? false)) {
+        return [500, [
+            "ok" => false,
+            "error" => "PROTECTION_CHECK_FAILED",
+            "message" => "{$action} was not run: the system could not verify whether this project has submitted or reviewed student work. Nothing was changed.",
+        ]];
+    }
+    return [409, [
+        "ok" => false,
+        "error" => "PROTECTED_WORK_EXISTS",
+        "message" => "{$action} was not run because this project already has submitted, reviewed or selected student work. Running it would delete or reassign that work. Nothing was changed.",
+        "protected_work" => ["counts" => $found["counts"], "tasks" => $found["tasks"]],
+    ]];
 }
 
 /*
@@ -441,7 +620,51 @@ function phase3_archive_team_chat_if_completed(mysqli $conn, int $project_id, in
  *   into evidence_json only, for traceability; does not change behavior.
  * @return array{ok:bool, error?:string, project_id?:int, team_id?:int}
  */
+/**
+ * Stage 1 (R1 fix): every submission (student upload or merged GitHub PR)
+ * is recorded under the per-project lock, and the caller's precondition --
+ * this task still belongs to $team_id and the student is still on that team
+ * -- is re-checked UNDER the lock. So a submission can never land in the
+ * middle of an Auto Assign / Task Architect / Convert run, nor be written
+ * against a team those operations have just replaced. Rules unchanged.
+ */
 function phase3_record_task_submission(
+    mysqli $conn,
+    int $project_id,
+    int $team_id,
+    int $task_id,
+    int $student_id,
+    string $task_code,
+    string $role_name,
+    string $repo_url,
+    string $zip_path,
+    string $notes,
+    string $source,
+    bool $require_assignment = false   // student paths (task_submit / github_submit) re-check their own rule under the lock
+): array {
+    $lock = phase3_project_lock($conn, $project_id);
+    if ($lock === false) return ["ok" => false, "error" => "PROJECT_BUSY"];
+    try {
+        if (phase3_get_team_id_for_student_task($conn, $project_id, $student_id, $task_id) !== $team_id) {
+            return ["ok" => false, "error" => "SUBMISSION_STATE_CHANGED"];
+        }
+        if ($require_assignment) {
+            $a = $conn->prepare("SELECT 1 FROM phase3_task_assignments WHERE project_id=? AND task_id=? AND student_id=? LIMIT 1");
+            if (!$a) return ["ok" => false, "error" => "PREPARE_FAILED"];
+            $a->bind_param("iii", $project_id, $task_id, $student_id);
+            $a->execute();
+            $still = (bool)$a->get_result()->fetch_assoc();
+            $a->close();
+            if (!$still) return ["ok" => false, "error" => "SUBMISSION_STATE_CHANGED"];
+        }
+        return phase3_record_task_submission_locked($conn, $project_id, $team_id, $task_id, $student_id,
+            $task_code, $role_name, $repo_url, $zip_path, $notes, $source);
+    } finally {
+        if ($lock === "acquired") phase3_project_unlock($conn, $project_id);
+    }
+}
+
+function phase3_record_task_submission_locked(
     mysqli $conn,
     int $project_id,
     int $team_id,

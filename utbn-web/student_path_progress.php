@@ -113,7 +113,7 @@ if (
     .status-progress{ background:#fdf3dc; color:var(--amber); }
     .status-notstarted{ background:#f0f1f5; color:var(--grey); }
 
-    .prog-pct-wrap{ text-align:right; flex-shrink:0; }
+    .prog-pct-wrap{ text-align:right; flex-shrink:0; max-width:100%; /* long notes wrap instead of widening the page */ }
     .prog-pct{ font-size:30px; font-weight:800; color:var(--navy); font-family:"Montserrat",sans-serif; line-height:1; }
     .prog-pct-label{ font-size:11px; color:var(--muted); font-weight:700; text-transform:uppercase; letter-spacing:.04em; }
     .prog-tasks-note{ font-size:12px; color:var(--muted); margin-top:4px; }

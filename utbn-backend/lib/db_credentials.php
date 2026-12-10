@@ -54,3 +54,47 @@ if (!function_exists("qoyne_load_db_credentials")) {
     ];
   }
 }
+
+/**
+ * Keep PHP's clock in the same zone as MySQL's.
+ *
+ * php.ini sets date.timezone=Europe/Berlin while MySQL runs on the system
+ * zone (Asia/Amman), so every value PHP wrote with date(...) (submission and
+ * review times, subscription start/end) was 1-2 h off the NOW()/CURRENT_TIMESTAMP
+ * values next to it, and PHP-side comparisons against DB times (subscription
+ * still active? cache stale?) were wrong by the same amount.
+ *
+ * MySQL is the reference (its stored data and NOW() are not touched). PHP is
+ * set to APP_TIMEZONE from .env when that zone currently has the same UTC
+ * offset as MySQL; otherwise to a fixed zone with MySQL's current offset.
+ * Called once per connection by the DB bootstraps; failures leave PHP as-is.
+ */
+if (!function_exists("qoyne_align_php_timezone_to_db")) {
+  function qoyne_align_php_timezone_to_db(mysqli $conn): ?string {
+    try {
+      $res = @$conn->query("SELECT TIMESTAMPDIFF(MINUTE, UTC_TIMESTAMP(), NOW())");
+      if (!$res) return null;
+      $dbOffsetMin = (int)$res->fetch_row()[0];
+    } catch (Throwable $e) {
+      return null;
+    }
+    $now = new DateTimeImmutable("now");
+    if ((int)($now->getOffset() / 60) === $dbOffsetMin) return date_default_timezone_get();
+
+    require_once __DIR__ . "/service_urls.php";
+    $env = qoyne_service_urls_parsed_env();
+    $want = trim((string)(getenv("APP_TIMEZONE") ?: ($env["APP_TIMEZONE"] ?? "")));
+    if ($want !== "" && in_array($want, timezone_identifiers_list(), true)) {
+      $off = (new DateTimeImmutable("now", new DateTimeZone($want)))->getOffset() / 60;
+      if ((int)$off === $dbOffsetMin) { date_default_timezone_set($want); return $want; }
+    }
+    if ($dbOffsetMin % 60 === 0 && abs($dbOffsetMin) <= 14 * 60) {
+      // Etc/GMT signs are inverted: UTC+3 is "Etc/GMT-3".
+      $h = intdiv($dbOffsetMin, 60);
+      $zone = $h === 0 ? "UTC" : "Etc/GMT" . ($h > 0 ? "-" : "+") . abs($h);
+      date_default_timezone_set($zone);
+      return $zone;
+    }
+    return null;   // half-hour zones without APP_TIMEZONE: leave PHP unchanged
+  }
+}

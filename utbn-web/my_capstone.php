@@ -984,6 +984,8 @@ $user_id = (int)$_SESSION["user_id"];
 }
 
   </style>
+  <!-- Phone header layout (see the file's header comment). -->
+  <link rel="stylesheet" href="assets/css/mobile-header.css">
 </head>
 <body data-project-id="<?= (int)($_GET['project_id'] ?? 0) ?>" data-team-id="<?= (int)($_GET['team_id'] ?? 0) ?>">
   <header class="nav-wrap" id="navWrap">

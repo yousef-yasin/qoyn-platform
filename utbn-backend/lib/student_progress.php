@@ -138,3 +138,76 @@ function qoyne_student_progress_summary(array $progress): string {
   }
   return $parts ? implode("; ", $parts) : "";
 }
+
+/**
+ * Real learning progress (0-100) on the student's selected QOYN path: the
+ * share of that path's published playlist videos the student has completed,
+ * using exactly the rule api/student_path_playlists.php shows the student
+ * (watched, and quiz submitted when the video has one). No selected path or
+ * no videos yet -> 0, an honest "no progress", never a placeholder value.
+ */
+function qoyne_student_path_learning_progress(mysqli $conn, int $userId): int {
+  try {
+    $st = $conn->prepare("
+      SELECT COUNT(DISTINCT v.id) AS total,
+             COUNT(DISTINCT CASE WHEN svp.completed = 1
+                                  AND (pvq.partner_video_id IS NULL OR pvs.id IS NOT NULL)
+                                 THEN v.id END) AS done
+      FROM user_selected_path usp
+      JOIN partner_playlists p ON p.is_published = 1 AND COALESCE(p.source_path_id, p.path_id) = usp.path_id
+      JOIN partner_videos v ON v.playlist_id = p.id
+      LEFT JOIN student_video_progress svp ON svp.video_id = v.id AND svp.user_id = usp.user_id
+      LEFT JOIN partner_video_quizzes pvq ON pvq.partner_video_id = v.id
+      LEFT JOIN partner_video_submissions pvs ON pvs.partner_video_id = v.id AND pvs.student_user_id = usp.user_id
+      WHERE usp.user_id = ?
+    ");
+    if (!$st) return 0;
+    $st->bind_param("i", $userId);
+    $st->execute();
+    $r = $st->get_result()->fetch_assoc() ?: [];
+  } catch (Throwable $e) {
+    return 0;   // video tables not created yet on this install
+  }
+  $total = (int)($r["total"] ?? 0);
+  if ($total <= 0) return 0;
+  return max(0, min(100, (int)round(((int)$r["done"] / $total) * 100)));
+}
+
+/**
+ * Phase 3 eligibility. The only gate used to be users.coins > 20000; Phase 2
+ * awards at most its coin pool (15000) and coins are only paid after a
+ * company review, so a student who genuinely completed Phase 2 could still
+ * be locked out indefinitely. A student is now eligible through EITHER path:
+ *   - coins: users.coins > QOYNE_PHASE3_COIN_GATE (legacy rule, unchanged), or
+ *   - phase2_pass: at least one passed Phase 2 project. "Passed" = the final
+ *     (company-reviewed) decision is PASS, or, for an AI-only review
+ *     (review_mode 'ai', no final decision), the AI decision is PASS. A
+ *     submission still awaiting its company review does not count yet.
+ * No coins are granted; eligibility is derived from real records only.
+ */
+const QOYNE_PHASE3_COIN_GATE = 20000;
+
+/** SQL condition: student $alias.id has a passed Phase 2 project. */
+function qoyne_phase2_passed_exists_sql(string $userIdExpr): string {
+  return "EXISTS (SELECT 1 FROM phase2_submissions p2s
+                  WHERE p2s.user_id = {$userIdExpr}
+                    AND (p2s.final_decision = 'PASS'
+                         OR (p2s.final_decision IS NULL AND p2s.review_mode = 'ai' AND p2s.decision = 'PASS')))";
+}
+
+/** SQL condition for the Phase 3 eligible pool (users row aliased $alias). */
+function qoyne_phase3_eligible_sql(string $alias = "u"): string {
+  return "({$alias}.coins > " . QOYNE_PHASE3_COIN_GATE . " OR " . qoyne_phase2_passed_exists_sql("{$alias}.id") . ")";
+}
+
+/** @return array{eligible: bool, via: ?string, coins: int, coin_gate: int, phase2_passed: bool} */
+function qoyne_student_phase3_eligibility(mysqli $conn, int $userId): array {
+  $st = $conn->prepare("SELECT COALESCE(u.coins, 0) AS coins, " . qoyne_phase2_passed_exists_sql("u.id") . " AS p2 FROM users u WHERE u.id = ? LIMIT 1");
+  $st->bind_param("i", $userId);
+  $st->execute();
+  $r = $st->get_result()->fetch_assoc() ?: ["coins" => 0, "p2" => 0];
+  $coins = (int)$r["coins"];
+  $p2 = (bool)(int)$r["p2"];
+  $via = $coins > QOYNE_PHASE3_COIN_GATE ? "coins" : ($p2 ? "phase2_pass" : null);
+  return ["eligible" => $via !== null, "via" => $via, "coins" => $coins, "coin_gate" => QOYNE_PHASE3_COIN_GATE, "phase2_passed" => $p2];
+}

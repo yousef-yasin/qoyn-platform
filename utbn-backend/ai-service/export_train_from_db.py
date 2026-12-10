@@ -9,11 +9,10 @@ ROOT = Path(__file__).resolve().parent
 OUT = ROOT / "data" / "train.jsonl"
 OUT.parent.mkdir(parents=True, exist_ok=True)
 
-DB_HOST = os.getenv("DB_HOST", "127.0.0.1")
-DB_PORT = int(os.getenv("DB_PORT", "3306"))
-DB_USER = os.getenv("DB_USER", "root")
-DB_PASS = os.getenv("DB_PASS", "")
-DB_NAME = os.getenv("DB_NAME", "utbn_db")
+# Shared, fail-closed settings (services/db_config.py): no root/empty/utbn_db defaults.
+from services.db_config import mysql_config
+_DB = mysql_config()
+DB_HOST, DB_PORT, DB_USER, DB_PASS, DB_NAME = _DB["host"], _DB["port"], _DB["user"], _DB["password"], _DB["database"]
 
 N = int(os.getenv("TRAIN_N", "20"))
 

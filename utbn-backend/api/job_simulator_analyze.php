@@ -78,11 +78,16 @@ if (empty($row["cv_file_path"])) {
 
 $cvAbsPath = dirname(__DIR__) . "/" . $row["cv_file_path"];
 
+// Real learning progress on the student's selected path (was a fixed 50 for
+// everyone, which inflated a fresh student's readiness score).
+require_once __DIR__ . "/../lib/student_progress.php";
+$realProgress = qoyne_student_path_learning_progress($conn, (int)$user_id);
+
 $payload = [
   "cv_path" => $cvAbsPath,
   "role_key" => $row["role_key"],
   "project_url" => $row["github_url"] ?? "",
-  "progress_score" => 50
+  "progress_score" => $realProgress
 ];
 
 require_once __DIR__ . "/../lib/service_urls.php";
@@ -156,10 +161,10 @@ if (!$stmt2) {
 $skillsJson = json_encode($data["skills"] ?? [], JSON_UNESCAPED_UNICODE);
 $strengthsJson = json_encode($data["cv_strengths"] ?? [], JSON_UNESCAPED_UNICODE);
 $weaknessesJson = json_encode($data["cv_weaknesses"] ?? [], JSON_UNESCAPED_UNICODE);
-$emptyText = "";
+$extractedText = (string)($data["extracted_text"] ?? "");
 $cvScore = (float)($data["cv_score"] ?? 0);
 
-$stmt2->bind_param("issssd", $simulation_id, $emptyText, $skillsJson, $strengthsJson, $weaknessesJson, $cvScore);
+$stmt2->bind_param("issssd", $simulation_id, $extractedText, $skillsJson, $strengthsJson, $weaknessesJson, $cvScore);
 $stmt2->execute();
 
 /*
@@ -235,5 +240,23 @@ if ($stmt6) {
   $stmt6->execute();
 }
 
+/*
+  CV skills -> the student's profile (user_skills, source 'cv'). Previously the
+  extracted skills were only kept inside this simulation, so Analyze, Phase 3
+  matching and the profile never saw them. A failure here is logged and
+  reported but does not lose the analysis that is already saved.
+*/
+require_once __DIR__ . "/../lib/student_profile_intake.php";
+$cvSkillNames = is_array($data["all_skills"] ?? null) ? $data["all_skills"] : ($data["skills"] ?? []);
+try {
+  $data["profile_skills"] = qoyne_persist_cv_skills($conn, (int)$user_id, is_array($cvSkillNames) ? $cvSkillNames : []);
+  $data["profile_skills_saved"] = true;
+} catch (Throwable $e) {
+  error_log("[job_simulator_analyze.php] CV_SKILLS_SAVE_FAILED: " . $e->getMessage());
+  $data["profile_skills"] = [];
+  $data["profile_skills_saved"] = false;
+}
+
+unset($data["extracted_text"]);   // stored above; not sent back to the browser
 echo json_encode($data, JSON_UNESCAPED_UNICODE);
 exit;

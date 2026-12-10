@@ -77,11 +77,24 @@ if (typeof loadTasks === "function") {
   }));
 }
 
+// Resolves once the first locale file has loaded and the static [data-i18n]
+// text has been translated, or once loading has failed (then t() returns keys,
+// so callers should fall back to their own default text). Pages that build
+// translated HTML from script await this instead of racing the locale fetch.
+let resolveQoyneI18nReady;
+window.qoyneI18nReady = new Promise(resolve => { resolveQoyneI18nReady = resolve; });
+
 document.addEventListener("DOMContentLoaded", async () => {
   const lang = getCurrentLang();
-  await loadTranslations(lang);
+  try {
+    await loadTranslations(lang);
+  } catch (err) {
+    resolveQoyneI18nReady({ lang, ok: false });
+    throw err;
+  }
   setDocumentLanguage(lang);
   applyTranslations();
+  resolveQoyneI18nReady({ lang, ok: true });
 
   const dropdown = document.getElementById("langDropdown");
   const trigger = document.getElementById("langTrigger");

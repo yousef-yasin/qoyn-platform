@@ -309,6 +309,8 @@ if (isset($_SESSION["role"]) && $_SESSION["role"] !== "partner") { header("Locat
     .lang-option.active{color:#fff}
     body{direction:ltr}
   </style>
+  <!-- Phone header layout (see the file's header comment). -->
+  <link rel="stylesheet" href="assets/css/mobile-header.css">
 </head>
 
 <body>
@@ -1746,7 +1748,7 @@ document.getElementById("btnConvertQoyn").addEventListener("click", async () => 
   if (!LAST_PROJECT_ID) return;
   if (isConverted()){ setTabVisible("matching", true); showTab("matching"); renderProjectActions(); return; }
   const r = await postJson("phase3/company_project_convert_qoyn.php", { project_id: LAST_PROJECT_ID });
-  if (!r.ok){ chatLuma(tFmt("company_phase3_chat_convert_failed", { err: (r.json.error || r.status) })); return; }
+  if (!r.ok){ chatLuma(tFmt("company_phase3_chat_convert_failed", { err: (r.json.error || r.status) + (r.json.message ? " — " + r.json.message : "") })); return; }
   IS_CONVERTED = true;
   const sum = document.getElementById("conversionSummary");
   sum.hidden = false;
@@ -2001,7 +2003,7 @@ document.getElementById("btnAnalyzePhase3").addEventListener("click", async ()=>
   if(!ensureProjectIdFromStorage()){ legacyMsg(tSafe("company_phase3_chat_save_project_first","Save the project first."), false); return; }
   legacyMsg("Running legacy AI analysis…");
   const r = await postJson("phase3/architect.php", { project_id: LAST_PROJECT_ID });
-  if(!r.ok){ legacyMsg("Legacy analysis failed: " + (r.json.error || r.status), false); return; }
+  if(!r.ok){ legacyMsg("Legacy analysis failed: " + (r.json.error || r.status) + (r.json.message ? " — " + r.json.message : ""), false); return; }
   if (r.json.project_id) setProjectId(r.json.project_id);
   const n = (r.json.tasks_inserted || r.json.tasks_count || 0);
   legacyMsg("Legacy analysis done — " + n + " tasks. Approval reset.", true);

@@ -59,6 +59,14 @@ if (!$chk->get_result()->fetch_assoc()) {
 }
 $chk->close();
 
+// Stage 1 (R1 fix): hold the per-project lock (same one Auto Assign / Task
+// Architect / Convert to QOYN take) for the checks below and the writes that
+// depend on them, so they cannot interleave with a project rebuild.
+if (phase3_project_lock($conn, $project_id) === false) {
+  [$busyCode, $busyBody] = phase3_project_busy_refusal("Saving the review");
+  json_out($busyBody, $busyCode);
+}
+
 /*
 |--------------------------------------------------------------------------
 | 2) تأكد أن هذا الطالب مربوط بهذه المهمة
@@ -178,7 +186,7 @@ if (!$upSub) {
   json_out(["ok"=>false,"error"=>"PREPARE_FAILED"], 500);
 }
 $upSub->bind_param(
-  "isissiii",
+  "issisiii",
   $score,
   $final_decision,
   $grade_json,

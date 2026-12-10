@@ -58,7 +58,7 @@ function qoyne_compute_company_student_skill_fit(mysqli $conn, int $companyId, i
   foreach ($companySkills as $cs) {
     $isMatch = false;
     foreach ($studentSkillNames as $ssName) {
-      if (qoyne_skill_names_similar($cs["skill_name"], $ssName)) { $isMatch = true; break; }
+      if (qoyne_student_skill_matches($cs["skill_name"], $ssName)) { $isMatch = true; break; }
     }
     if ($isMatch) $matchingSkills[] = $cs; else $missingSkills[] = $cs;
   }
@@ -161,6 +161,35 @@ function qoyne_skill_bounded_in(string $needle, string $haystack): bool {
   if ($needle === '' || $haystack === '') return false;
   $pattern = '/(?<![a-z0-9])' . preg_quote($needle, '/') . '(?![a-z0-9])/u';
   return (bool)preg_match($pattern, $haystack);
+}
+
+/**
+ * "Is this the same skill?" for a STUDENT's skill against a required skill
+ * (student<->project and company<->student fit). Stricter than
+ * qoyne_skill_names_similar(), whose containment / 50 % word-overlap rules are
+ * right for company<->ESCO path coverage but made "React" satisfy
+ * "React Forms" and "React Router", and "CSS" satisfy "Tailwind CSS".
+ * Same skill = equal after canonicalisation and dropping spelling-only noise
+ * (".js"/"js" suffix, "framework", "library", version numbers), so
+ * "React" == "React.js" == "ReactJS 18", "Node" == "Node.js", but
+ * "React" != "React Router".
+ */
+function qoyne_skill_core_name(string $s): string {
+  $s = qoyne_canonical_skill_name($s);
+  $s = preg_replace('/\.?js\b/', '', $s);                       // react.js / reactjs / node.js
+  $s = preg_replace('/\b(framework|library|lib|programming|language|v?\d+(\.\d+)*)\b/', ' ', $s);
+  $s = preg_replace('/[.\s]+/', ' ', (string)$s);
+  return trim((string)$s);
+}
+
+function qoyne_student_skill_matches(string $required, string $studentSkill): bool {
+  $a = qoyne_canonical_skill_name($required);
+  $b = qoyne_canonical_skill_name($studentSkill);
+  if ($a === '' || $b === '') return false;
+  if ($a === $b) return true;
+  $ca = qoyne_skill_core_name($a);
+  $cb = qoyne_skill_core_name($b);
+  return $ca !== '' && $ca === $cb;
 }
 
 function qoyne_skill_names_similar(string $a, string $b): bool {
@@ -329,7 +358,7 @@ function qoyne_compute_student_project_skill_fit(mysqli $conn, int $projectId, i
   foreach ($projectSkills as $ps) {
     $isMatch = false;
     foreach ($studentSkillNames as $ssName) {
-      if (qoyne_skill_names_similar($ps["skill_name"], $ssName)) { $isMatch = true; break; }
+      if (qoyne_student_skill_matches($ps["skill_name"], $ssName)) { $isMatch = true; break; }
     }
     if ($isMatch) $matchingSkills[] = $ps; else $missingSkills[] = $ps;
   }

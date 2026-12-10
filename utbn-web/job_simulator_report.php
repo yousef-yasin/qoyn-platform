@@ -14,6 +14,8 @@ $simulation_id = isset($_GET["simulation_id"]) ? (int)$_GET["simulation_id"] : 0
   <title data-i18n="jsr_title_tag">Job Simulator Report</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <script src="assets/js/i18n.js"></script>
+  <script src="assets/js/skill_names.js"></script>
+  <script>document.documentElement.classList.add("i18n-pending");</script>
   <style>
   :root{
     --navy:#0A2E5D;
@@ -307,6 +309,8 @@ $simulation_id = isset($_GET["simulation_id"]) ? (int)$_GET["simulation_id"] : 0
   .lang-switch.is-ar .lang-switch-thumb{left:40px}
   .lang-option{position:relative;z-index:2;width:32px;height:32px;border:none;background:transparent;border-radius:50%;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;font-weight:800;font-size:12px;color:#6b7280;transition:color .2s ease}
   .lang-option.active{color:#fff}
+  /* Hidden until the locale file is loaded (see i18nReady below). */
+  html.i18n-pending .wrap{visibility:hidden}
 </style>
 </head>
 <body>
@@ -325,14 +329,49 @@ $simulation_id = isset($_GET["simulation_id"]) ? (int)$_GET["simulation_id"] : 0
     const simulationId = <?php echo (int)$simulation_id; ?>;
 
     function esc(s){ return String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;" }[c])); }
-    function tSafe(key, fallback){ return (typeof t === "function") ? t(key) : (fallback ?? key); }
+    // Display-only: consistent skill names (assets/js/skill_names.js) and
+    // translated readiness verdicts (readiness_verdict_<slug>).
+    function skillLabels(list){ return (typeof window.qoyneSkillLabels === "function") ? window.qoyneSkillLabels(list) : (list || []); }
+    function verdictLabel(v){
+      const raw = String(v ?? "").trim();
+      if (!raw) return tSafe("jsr_verdict_unknown", "Unknown");
+      const key = "readiness_verdict_" + raw.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+      const out = tSafe(key, raw);
+      return (out && out !== key) ? out : raw;
+    }
+    function tSafe(key, fallback){
+      const v = (typeof t === "function") ? t(key) : key;
+      return (v && v !== key) ? v : (fallback ?? key);
+    }
     function tFmt(key, vars, fallback){
       let s = tSafe(key, fallback);
       Object.keys(vars || {}).forEach(k => { s = s.replace(new RegExp("\\{" + k + "\\}", "g"), vars[k]); });
       return s;
     }
 
+    // The report is built with t(), so it must wait for the locale file:
+    // i18n.js loads it on DOMContentLoaded, and the report fetch used to win
+    // that race about half the time, leaving raw keys such as "jsr_verdict".
+    // Capped so a hung locale request cannot keep the page hidden: after the
+    // cap the report renders with its English fallbacks, and is rebuilt once
+    // the locale file does arrive.
+    const I18N_WAIT_MS = 5000;
+    const i18nReady = new Promise(resolve => {
+      let timedOut = false;
+      const timer = setTimeout(() => { timedOut = true; resolve(); }, I18N_WAIT_MS);
+      (window.qoyneI18nReady || Promise.resolve()).then(() => {
+        clearTimeout(timer);
+        if (timedOut) loadReport();
+        resolve();
+      });
+    }).finally(() => document.documentElement.classList.remove("i18n-pending"));
+    // A language switch reloads the report; only the newest load may render.
+    let reportLoadSeq = 0;
+
     async function loadReport() {
+      const seq = ++reportLoadSeq;
+      await i18nReady;
+      if (seq !== reportLoadSeq) return;
       const box = document.getElementById("report");
       box.textContent = tSafe("jsr_loading", "Loading report...");
 
@@ -347,9 +386,10 @@ $simulation_id = isset($_GET["simulation_id"]) ? (int)$_GET["simulation_id"] : 0
         });
 
         const data = await res.json();
+        if (seq !== reportLoadSeq) return;
 
         if (!data.ok) {
-          box.innerHTML = `<p>${tFmt("jsr_load_failed", { error: esc(data.error || tSafe("jsr_unknown_error", "unknown error")) })}</p>`;
+          box.innerHTML = `<p>${tFmt("jsr_load_failed", { error: esc(data.error || tSafe("jsr_unknown_error", "unknown error")) }, "Failed to load report: {error}")}</p>`;
           return;
         }
 
@@ -369,10 +409,10 @@ $simulation_id = isset($_GET["simulation_id"]) ? (int)$_GET["simulation_id"] : 0
 
         box.innerHTML = `
           <div class="top-box">
-            <div class="score">${tFmt("jsr_final_score", { score: esc(scores.final_score ?? sim.final_score ?? 0) })}</div>
-            <div class="verdict">${tFmt("jsr_verdict", { verdict: esc(sim.verdict || tSafe("jsr_verdict_unknown", "Unknown")) })}</div>
-            <p class="muted">${tFmt("jsr_role_label", { role: esc(sim.role_key || "-") })}</p>
-            <p class="muted">${tFmt("jsr_status_label", { status: esc(sim.status || "-") })}</p>
+            <div class="score">${tFmt("jsr_final_score", { score: esc(scores.final_score ?? sim.final_score ?? 0) }, "Final Score: {score}")}</div>
+            <div class="verdict">${tFmt("jsr_verdict", { verdict: esc(verdictLabel(sim.verdict)) }, "Verdict: {verdict}")}</div>
+            <p class="muted">${tFmt("jsr_role_label", { role: esc(sim.role_key || "-") }, "Role: {role}")}</p>
+            <p class="muted">${tFmt("jsr_status_label", { status: esc(sim.status || "-") }, "Status: {status}")}</p>
           </div>
 
           <div class="grid">
@@ -386,7 +426,7 @@ $simulation_id = isset($_GET["simulation_id"]) ? (int)$_GET["simulation_id"] : 0
 
             <div class="card">
               <h3>${tSafe("jsr_detected_skills", "Detected Skills")}</h3>
-              <ul>${skills.map(s => `<li>${esc(s)}</li>`).join("")}</ul>
+              <ul>${skillLabels(skills).map(s => `<li>${esc(s)}</li>`).join("")}</ul>
             </div>
 
             <div class="card">
@@ -411,7 +451,7 @@ $simulation_id = isset($_GET["simulation_id"]) ? (int)$_GET["simulation_id"] : 0
 
             <div class="card">
               <h3>${tSafe("jsr_missing_skills", "Missing Skills")}</h3>
-              <ul>${missingSkills.map(s => `<li>${esc(s)}</li>`).join("")}</ul>
+              <ul>${skillLabels(missingSkills).map(s => `<li>${esc(s)}</li>`).join("")}</ul>
             </div>
 
             <div class="card">
@@ -422,6 +462,7 @@ $simulation_id = isset($_GET["simulation_id"]) ? (int)$_GET["simulation_id"] : 0
         `;
       } catch (err) {
         console.error(err);
+        if (seq !== reportLoadSeq) return;
         box.innerHTML = `<p>${tSafe("jsr_unexpected_error", "Unexpected error while loading report.")}</p>`;
       }
     }

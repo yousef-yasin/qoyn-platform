@@ -4,6 +4,7 @@ require_once __DIR__ . "/../_phase3_bootstrap.php";
 require_once __DIR__ . "/team_lib.php";
 
 require_once __DIR__ . "/../../lib/service_urls.php";
+require_once __DIR__ . "/../../lib/student_progress.php";
 if (!defined("AI_BASE")) define("AI_BASE", qoyne_ai_base_url());
 
 require_partner();
@@ -27,6 +28,9 @@ function phase3_split_skills($value): array {
     if (is_array($value)) {
         $out = [];
         foreach ($value as $x) {
+            // QOYN-converted tasks store {name, level, weight} objects.
+            if (is_array($x)) $x = $x["name"] ?? "";
+            if (!is_scalar($x)) continue;
             $x = strtolower(trim((string)$x));
             if ($x !== "") $out[] = $x;
         }
@@ -48,7 +52,13 @@ function phase3_split_skills($value): array {
 }
 
 function phase3_extract_task_skills(array $task): array {
+    // phase3_tasks stores skills in skills_json (JSON array of strings or
+    // {name, level, weight}); the other keys are legacy payload shapes. Reading
+    // only the legacy keys made every role slot skill-less, so skill overlap
+    // was always 0 and Auto Assign ranked on role + coins alone.
+    $fromJson = json_decode((string)($task["skills_json"] ?? ""), true);
     $candidates = [
+        is_array($fromJson) ? $fromJson : null,
         $task["required_skills"] ?? null,
         $task["skills_required"] ?? null,
         $task["skills_text"] ?? null,
@@ -188,6 +198,15 @@ if (!$tasks) {
     json_out(["ok" => false, "error" => "NO_TASKS"], 400);
 }
 
+// Stage 1 (D1/D5, APPROVED): never delete/reassign/reset submitted, reviewed
+// or selected work. Checked here -- before the AI call and before ANY write --
+// and re-checked immediately before the deletes below (section 4).
+$protectedWork = phase3_find_protected_work($conn, $project_id);
+if ($protectedWork["protected"]) {
+    [$pwCode, $pwBody] = phase3_protected_work_refusal($protectedWork, "Auto Assign");
+    json_out($pwBody, $pwCode);
+}
+
 /*
 |--------------------------------------------------------------------------
 | 1b) Phase 3.6 (D6, APPROVED) — per-role student capacity.
@@ -248,7 +267,7 @@ $levelByTaskCode = phase3_compute_dependency_levels($levelInput);
 
 /*
 |--------------------------------------------------------------------------
-| 2) جلب الطلاب المؤهلين فقط (coins > 20000)
+| 2) جلب الطلاب المؤهلين فقط (coins > 20000 OR a passed Phase 2 project -- lib/student_progress.php)
 |--------------------------------------------------------------------------
 | Phase 3.5 (D4, APPROVED): student-signal source reconciled onto Phase 1's
 | evidence-based tables, per PHASE3_MASTER_BLUEPRINT.md §2.4/§12 D4.
@@ -307,7 +326,7 @@ $studentsSql = "
     LEFT JOIN skills s
         ON s.id = us.skill_id
     WHERE u.role='student'
-      AND u.coins > 20000
+      AND " . qoyne_phase3_eligible_sql("u") . "
       AND NOT EXISTS (
           SELECT 1
           FROM phase3_team_members m2
@@ -464,6 +483,49 @@ foreach ($aiAssignments as $row) {
 | 4) حذف البيانات القديمة لهذا المشروع
 |--------------------------------------------------------------------------
 */
+// Stage 1 (R1/R4 fix): from here to the end of this request (released at
+// shutdown, or by the server when the connection closes) hold the per-project
+// lock that submissions, reviews, selections, Task Architect and Convert to
+// QOYN also take -- so the check below and the rebuild that follows can never
+// interleave with any of them, nor with a second Auto Assign.
+if (phase3_project_lock($conn, $project_id) === false) {
+    [$pwCode, $pwBody] = phase3_project_busy_refusal("Auto Assign");
+    json_out($pwBody, $pwCode);
+}
+
+// Under the lock: the approval and the task list this run was computed from
+// (section 1, before the AI call) must still be current -- a Task Architect
+// regeneration or a Convert to QOYN may have replaced them meanwhile.
+$freshP = $conn->prepare("SELECT approved_at FROM partner_phase3_projects WHERE id=? LIMIT 1");
+$freshT = $conn->prepare("SELECT id FROM phase3_tasks WHERE project_id=? ORDER BY id");
+if (!$freshP || !$freshT) {
+    json_out(["ok" => false, "error" => "PREPARE_FAILED"], 500);
+}
+$freshP->bind_param("i", $project_id);
+$freshP->execute();
+$fresh = $freshP->get_result()->fetch_assoc();
+$freshP->close();
+$freshT->bind_param("i", $project_id);
+$freshT->execute();
+$currentTaskIds = array_map("intval", array_column($freshT->get_result()->fetch_all(MYSQLI_ASSOC), "id"));
+$freshT->close();
+$loadedTaskIds = array_map("intval", array_column($tasks, "id"));
+sort($loadedTaskIds);
+if (!$fresh || $fresh["approved_at"] === null || $currentTaskIds !== $loadedTaskIds) {
+    json_out([
+        "ok" => false,
+        "error" => "PROJECT_CHANGED",
+        "message" => "Auto Assign was not run because this project's tasks or approval changed while it was running. Nothing was changed. Please try again.",
+    ], 409);
+}
+
+// Stage 1 (D1/D5): re-check right before the first DELETE, in case work was
+// submitted/reviewed while the AI call above was running.
+$protectedWork = phase3_find_protected_work($conn, $project_id);
+if ($protectedWork["protected"]) {
+    [$pwCode, $pwBody] = phase3_protected_work_refusal($protectedWork, "Auto Assign");
+    json_out($pwBody, $pwCode);
+}
 $delMsgs = $conn->prepare("
     DELETE cm
     FROM chat_messages cm
@@ -780,7 +842,11 @@ $upTaskTeam = $conn->prepare("
     UPDATE phase3_tasks
     SET team_id=?, assigned_user_id=NULL, status='ASSIGNED'
     WHERE project_id=?
+      AND (status IS NULL OR UPPER(TRIM(status)) NOT IN ('SUBMITTED','REVIEWED','GRADED','SELECTED','NOT_SELECTED'))
 ");
+// Stage 1: the extra condition above never matches when the guard passed (no
+// protected task exists then); it is a last line of defence so a protected
+// task's status/team can never be reset here.
 if (!$upTaskTeam) {
     json_out(["ok" => false, "error" => "PREPARE_FAILED"], 500);
 }

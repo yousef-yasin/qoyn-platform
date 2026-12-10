@@ -202,7 +202,7 @@ if (isset($_SESSION["role"]) && $_SESSION["role"] !== "partner") { header("Locat
     .stat-number{font-family:"Montserrat",sans-serif;font-weight:800;font-size:30px;line-height:1;color:var(--navy);display:inline-block;margin-right:8px}
     .stat-unit{font-size:14px;color:#64748b}
 
-    .layout{display:grid;grid-template-columns:1fr;gap:18px;align-items:start}
+    .layout{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;align-items:start}
 
     .panel{
       width:100%;
