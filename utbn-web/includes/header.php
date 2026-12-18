@@ -675,6 +675,7 @@ function __hdr_active(string $key, string $active): string {
   </header>
 </div>
 <div class="qoyn-shared-header-spacer" aria-hidden="true"></div>
+<script src="assets/js/notifications.js" defer></script>
 
 <script>
 (function () {

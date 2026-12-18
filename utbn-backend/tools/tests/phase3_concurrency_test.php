@@ -25,6 +25,7 @@
 if (PHP_SAPI !== "cli") { http_response_code(404); exit; }
 require_once __DIR__ . "/../../lib/db_credentials.php";
 require_once __DIR__ . "/../../api/phase3/team_lib.php";
+require_once __DIR__ . "/../../lib/phase3_invitations.php";
 require_once __DIR__ . "/../../lib/luma_convert.php";
 mysqli_report(MYSQLI_REPORT_OFF);
 
@@ -153,6 +154,8 @@ function start_ep(string $endpoint, array $session, array $post): array {
   global $prepend, $baseEnv, $ROOT;
   $env = $baseEnv + [];
   $env["P3T_SESSION"] = json_encode($session);
+  // Phase 3.11: Auto Assign needs the company's invitation dates.
+  if ($endpoint === "match.php") $post += INVITE_DATES;
   $env["P3T_POST"] = json_encode($post + ["csrf_token" => "tok"]);
   // Output goes to files, not pipes: an unread pipe fills up (large responses) and would block the child
   // inside json_out -- i.e. while it still holds the project lock -- which is a harness artefact.
@@ -195,8 +198,14 @@ function err_of(array $r): string { return $r["json"] === null ? "(no json) " . 
 $q("INSERT INTO partners (id, company_name, email, partner_type, password_hash) VALUES (900, 'Test Co', 'p3c@test.invalid', 'company', 'x')");
 $STUDENTS = range(81001, 81008);
 foreach ($STUDENTS as $sid) $q("INSERT INTO users (id, full_name, email, role, coins) VALUES ({$sid}, 'S{$sid}', 's{$sid}@test.invalid', 'student', 30000)");
+// Current Phase 3 eligibility (lib/student_progress.php): a role (selected path) and at least one skill.
+foreach ($STUDENTS as $sid) { $q("INSERT INTO user_selected_path (user_id, path_id) VALUES ({$sid}, 1)"); $q("INSERT INTO user_skills (user_id, skill_id) VALUES ({$sid}, 1)"); }
 
-const P3_TABLES = ["phase3_tasks", "phase3_task_assignments", "phase3_teams", "phase3_team_members", "phase3_task_submissions",
+define("INVITE_DATES", ["response_deadline" => date("Y-m-d H:i", time() + 2 * 86400),
+  "start_date" => date("Y-m-d", time() + 3 * 86400), "delivery_deadline" => date("Y-m-d", time() + 30 * 86400)]);
+// Phase 3.11: re-running Auto Assign is refused once invitations are pending or accepted.
+const AA_REFUSED = ["PROTECTED_WORK_EXISTS", "INVITATIONS_ACCEPTED"];
+const P3_TABLES = ["phase3_invitations", "student_notifications", "phase3_tasks", "phase3_task_assignments", "phase3_teams", "phase3_team_members", "phase3_task_submissions",
   "phase3_partner_reviews", "phase3_team_reviews", "phase3_task_selection", "phase3_task_prs", "phase3_luma_blueprints",
   "phase3_luma_conversions", "phase3_project_requirements", "phase3_milestones", "phase3_project_skills", "chat_threads", "chat_messages"];
 function reset_project(int $pid): void {
@@ -250,11 +259,17 @@ function integrity(int $pid): array {
 function lock_free(int $pid): bool { return scalar("SELECT IS_USED_LOCK('" . phase3_project_lock_name($pid) . "')") === null; }
 function hold(int $pid): void { global $other; $other->query("SELECT GET_LOCK('" . phase3_project_lock_name($pid) . "', 5)"); }
 function unhold(int $pid): void { global $other; $other->query("SELECT RELEASE_LOCK('" . phase3_project_lock_name($pid) . "')"); }
-/** Initial (sequential) Auto Assign so the project has a team, members and assignments. */
+/** Initial (sequential) Auto Assign + every invited student accepts, so the project has a team, members and assignments. */
 function initial_assign(int $pid): bool {
+  global $conn;
   set_delays([]);
   $r = finish(start_ep("match.php", PARTNER, ["project_id" => (string)$pid]));
-  return ($r["json"]["ok"] ?? false) === true;
+  if (($r["json"]["ok"] ?? false) !== true) return false;
+  foreach (rows("SELECT id, student_id FROM phase3_invitations WHERE project_id={$pid} AND status='PENDING'") as $inv) {
+    [$code] = qoyne_inv_accept($conn, (int)$inv["student_id"], (int)$inv["id"]);
+    if ($code !== 200) return false;
+  }
+  return true;
 }
 
 // ================================================================== F0. lock helper
@@ -311,9 +326,11 @@ for ($i = 1; $i <= 8; $i++) {
   $b = start_ep("match.php", PARTNER, ["project_id" => (string)$P]);
   $ra = finish($a); $rb = finish($b);
   $v = integrity($P);
-  check("run {$i}: both serialised and completed (" . err_of($ra) . " / " . err_of($rb) . "), exactly 1 team, consistent assignments",
-        err_of($ra) === "OK" && err_of($rb) === "OK" && !$v && (int)scalar("SELECT COUNT(*) FROM phase3_teams WHERE project_id={$P}") === 1
-        && (int)scalar("SELECT COUNT(*) FROM phase3_task_assignments WHERE project_id={$P}") === 4, json_encode($v) . " | A: " . $ra["raw"] . " | B: " . $rb["raw"]);
+  $pair = [err_of($ra), err_of($rb)]; sort($pair);
+  check("run {$i}: serialised: one sent invitations, the other refused under the lock (" . implode(" / ", $pair) . "), exactly 1 team, 4 tasks invited once",
+        $pair === ["INVITATIONS_AWAITING_RESPONSE", "OK"] && !$v && (int)scalar("SELECT COUNT(*) FROM phase3_teams WHERE project_id={$P}") === 1
+        && (int)scalar("SELECT COUNT(*) FROM phase3_invitations WHERE project_id={$P} AND status='PENDING'") === 4
+        && (int)scalar("SELECT COUNT(*) FROM phase3_task_assignments WHERE project_id={$P}") === 0, json_encode($v) . " | A: " . $ra["raw"] . " | B: " . $rb["raw"]);
 }
 check("no lock left behind", lock_free($P));
 
@@ -366,7 +383,7 @@ $rs = finish(start_ep("task_submit.php", student_session((int)$asg["student_id"]
 $before = project_state($P);
 $rm = finish($m);
 check("(a) submission recorded during the AI call (" . err_of($rs) . "); Auto Assign then refused PROTECTED_WORK_EXISTS with 0 changes",
-      err_of($rs) === "OK" && err_of($rm) === "PROTECTED_WORK_EXISTS" && project_state($P) === $before, err_of($rs) . " / " . err_of($rm));
+      err_of($rs) === "OK" && in_array(err_of($rm), AA_REFUSED, true) && project_state($P) === $before, err_of($rs) . " / " . err_of($rm));
 check("(a) integrity: submitted task still SUBMITTED, assignment WAITING_COMPANY_REVIEW",
       !integrity($P) && scalar("SELECT status FROM phase3_task_assignments WHERE task_id={$asg["task_id"]} AND student_id={$asg["student_id"]}") === "WAITING_COMPANY_REVIEW", json_encode(integrity($P)));
 // (b) both blocked on the lock, released together, repeated: whatever wins, no protected work is lost.
@@ -384,7 +401,7 @@ for ($i = 1; $i <= 6; $i++) {
   $subs = (int)scalar("SELECT COUNT(*) FROM phase3_task_submissions WHERE project_id={$P}");
   $o = err_of($rm) . "+" . err_of($rs);
   $outcomes[$o] = ($outcomes[$o] ?? 0) + 1;
-  $ok = (err_of($rm) === "PROTECTED_WORK_EXISTS" && err_of($rs) === "OK" && $subs === 1)
+  $ok = (in_array(err_of($rm), AA_REFUSED, true) && err_of($rs) === "OK" && $subs === 1)
      || (err_of($rm) === "OK" && err_of($rs) === "SUBMISSION_STATE_CHANGED" && $subs === 0);
   check("(b) run {$i}: serialised outcome {$o}; integrity", $ok && !integrity($P) && lock_free($P), "subs={$subs} " . json_encode(integrity($P)));
 }
@@ -414,7 +431,7 @@ if (!$secretOk) {
     $wo = ($rw["json"]["detail"] ?? $rw["json"]["ignored"] ?? err_of($rw));
     $o = err_of($rm) . "+" . $wo;
     $whOutcomes[$o] = ($whOutcomes[$o] ?? 0) + 1;
-    $ok = (err_of($rm) === "PROTECTED_WORK_EXISTS" && $wo === "RECORDED" && $subs === 1)
+    $ok = (in_array(err_of($rm), AA_REFUSED, true) && $wo === "RECORDED" && $subs === 1)
        || (err_of($rm) === "OK" && in_array($wo, ["RECORDED", "TEAM_NOT_FOUND_FOR_STUDENT"], true) && $subs === ($wo === "RECORDED" ? 1 : 0));
     check("run {$i}: serialised outcome {$o}; integrity (a recorded merge is never reset)", $ok && !integrity($P) && lock_free($P), "subs={$subs} " . $rw["raw"]);
   }
@@ -443,7 +460,7 @@ usleep(700000);
 unhold($P);
 $rrv = finish($rv); $rm = finish($m);
 check("review + Auto Assign released together: review saved (" . err_of($rrv) . "), Auto Assign refused PROTECTED_WORK_EXISTS",
-      err_of($rrv) === "OK" && err_of($rm) === "PROTECTED_WORK_EXISTS"
+      err_of($rrv) === "OK" && in_array(err_of($rm), AA_REFUSED, true)
       && scalar("SELECT status FROM phase3_tasks WHERE id={$asg["task_id"]}") === "REVIEWED" && !integrity($P), err_of($rrv) . " / " . err_of($rm));
 // Regression (partner_review_save.php bind types "isissiii" wrote grade_json as 0).
 $saved = rows("SELECT score, decision, grade_json, partner_rating, partner_comment FROM phase3_task_submissions WHERE project_id={$P} AND task_id={$asg["task_id"]} LIMIT 1")[0];
@@ -476,8 +493,8 @@ $asg = rows("SELECT task_id, student_id FROM phase3_task_assignments WHERE proje
 $q("INSERT INTO phase3_task_submissions (id, project_id, team_id, task_id, student_id, selection_status, submitted_at) VALUES (99001, {$P}, 0, {$asg["task_id"]}, 81008, 'PENDING', NOW())");
 $st = $conn->prepare("INSERT INTO phase3_luma_blueprints (project_id, run_id, version, blueprint_json, compiled_markdown, status) VALUES (?, 1, 3, ?, '', 'final')");
 $st->bind_param("is", $P, $bp); $st->execute();
-$P2 = 910008;                       // a project WITHOUT protected work: Auto Assign / Architect reach the lock
-reset_project($P2); initial_assign($P2);
+$P2 = 910008;                       // a project WITHOUT protected work or invitations: Auto Assign / Architect reach the lock
+reset_project($P2);
 $before = project_state($P);
 $before2 = project_state($P2);
 set_delays([]);

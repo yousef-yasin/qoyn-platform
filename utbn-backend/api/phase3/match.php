@@ -5,6 +5,8 @@ require_once __DIR__ . "/team_lib.php";
 
 require_once __DIR__ . "/../../lib/service_urls.php";
 require_once __DIR__ . "/../../lib/student_progress.php";
+require_once __DIR__ . "/../../lib/skill_fit.php";
+require_once __DIR__ . "/../../lib/phase3_invitations.php";
 if (!defined("AI_BASE")) define("AI_BASE", qoyne_ai_base_url());
 
 require_partner();
@@ -207,6 +209,45 @@ if ($protectedWork["protected"]) {
     json_out($pwBody, $pwCode);
 }
 
+// Phase 3.11: a re-run rebuilds the team, so it is refused while students
+// have accepted, or may still accept, an invitation to this project.
+// (Pending invitations past their deadline are expired under the lock below.)
+function phase3_invitation_rerun_refusal(mysqli $conn, int $project_id, bool $countDuePending): ?array {
+    $accepted = qoyne_inv_count_for_project($conn, $project_id, QOYNE_INV_ACCEPTED);
+    $st = $conn->prepare("SELECT COUNT(*) AS n FROM phase3_invitations WHERE project_id=? AND status='PENDING'"
+        . ($countDuePending ? "" : " AND response_deadline >= NOW()"));
+    if ($accepted < 0 || !$st) {
+        return [500, ["ok" => false, "error" => "PROTECTION_CHECK_FAILED",
+            "message" => "Auto Assign was not run: the system could not check this project's invitations. Nothing was changed."]];
+    }
+    $st->bind_param("i", $project_id);
+    $st->execute();
+    $pending = (int)($st->get_result()->fetch_assoc()["n"] ?? 0);
+    $st->close();
+    if ($accepted > 0) {
+        return [409, ["ok" => false, "error" => "INVITATIONS_ACCEPTED",
+            "message" => "Auto Assign was not run because students have already accepted invitations to this project. Nothing was changed."]];
+    }
+    if ($pending > 0) {
+        return [409, ["ok" => false, "error" => "INVITATIONS_AWAITING_RESPONSE",
+            "message" => "Auto Assign was not run because invitations to this project are still awaiting the students' responses. Nothing was changed."]];
+    }
+    return null;
+}
+$invRefusal = phase3_invitation_rerun_refusal($conn, $project_id, false);
+if ($invRefusal) json_out($invRefusal[1], $invRefusal[0]);
+
+// Phase 3.11: Auto Assign sends invitations; the company enters the response
+// deadline, the project start date and the delivery deadline (never guessed).
+$inviteDates = qoyne_inv_validate_dates(
+    $_POST["response_deadline"] ?? "",
+    $_POST["start_date"] ?? "",
+    $_POST["delivery_deadline"] ?? ""
+);
+if (!$inviteDates["ok"]) {
+    json_out(["ok" => false, "error" => $inviteDates["error"], "message" => $inviteDates["message"]], 400);
+}
+
 /*
 |--------------------------------------------------------------------------
 | 1b) Phase 3.6 (D6, APPROVED) — per-role student capacity.
@@ -329,16 +370,16 @@ $studentsSql = "
         ON s.id = us.skill_id
     WHERE u.role='student'
       AND " . qoyne_phase3_eligible_sql("u") . "
+      AND NOT " . qoyne_student_has_active_project_sql("u.id", true) . "
       AND NOT EXISTS (
-          SELECT 1
-          FROM phase3_team_members m2
-          JOIN phase3_teams t2 ON t2.id = m2.team_id
-          WHERE m2.student_id = u.id
-            AND m2.project_id <> ?
-            AND m2.member_status = 'ACTIVE'
-            AND t2.status = 'ACTIVE'
+          SELECT 1 FROM phase3_invitations di
+          WHERE di.student_id = u.id AND di.project_id = ? AND di.status = 'DECLINED'
       )
 ";
+// Phase 3.11: one active project per student. A student stays excluded while
+// any ACTIVE membership exists -- also after submitting all work -- until the
+// company completes that project (api/phase3/project_complete.php). Students
+// who declined this project's invitation are not invited to it again.
 if ($opportunity_id > 0) {
     $studentsSql .= "
       AND EXISTS (
@@ -359,9 +400,9 @@ if (!$stStudents) {
 }
 
 if ($opportunity_id > 0) {
-    $stStudents->bind_param("ii", $project_id, $opportunity_id);
+    $stStudents->bind_param("iii", $project_id, $project_id, $opportunity_id);
 } else {
-    $stStudents->bind_param("i", $project_id);
+    $stStudents->bind_param("ii", $project_id, $project_id);
 }
 $stStudents->execute();
 $rs = $stStudents->get_result();
@@ -529,6 +570,10 @@ if ($protectedWork["protected"]) {
     [$pwCode, $pwBody] = phase3_protected_work_refusal($protectedWork, "Auto Assign");
     json_out($pwBody, $pwCode);
 }
+// Phase 3.11: same invitation check under the lock, after expiring overdue ones.
+qoyne_inv_expire_due($conn, null, $project_id);
+$invRefusal = phase3_invitation_rerun_refusal($conn, $project_id, true);
+if ($invRefusal) json_out($invRefusal[1], $invRefusal[0]);
 $delMsgs = $conn->prepare("
     DELETE cm
     FROM chat_messages cm
@@ -606,14 +651,11 @@ $team_id = phase3_create_team(
 | 6) جهز insert assignment
 |--------------------------------------------------------------------------
 */
-$insAssign = $conn->prepare("
-    INSERT INTO phase3_task_assignments
-    (project_id, task_id, task_code, student_id, match_score, reason, status)
-    VALUES (?, ?, ?, ?, ?, ?, 'ASSIGNED')
-");
-if (!$insAssign) {
-    json_out(["ok" => false, "error" => "PREPARE_FAILED"], 500);
-}
+// Phase 3.11: no membership or assignment is written here any more. Each
+// allocated student receives ONE invitation covering that student's tasks;
+// accepting it (lib/phase3_invitations.php) creates the membership and the
+// phase3_task_assignments rows from this same allocation.
+$invitesByStudent = [];
 
 
 $bulkAssignments = [];
@@ -730,10 +772,6 @@ foreach ($roleOrder as $roleKey) {
 
         $attempted++;
 
-        if (!isset($teamMembersAdded[$assigned_student_id])) {
-            phase3_add_team_member($conn, $team_id, $project_id, $assigned_student_id, $normRoleKey, $roleName);
-            $teamMembersAdded[$assigned_student_id] = true;
-        }
 
         $reasonParts = [];
         $reasonParts[] = "Assigned by AI matching engine (role-based, D6 team distribution)";
@@ -757,20 +795,13 @@ foreach ($roleOrder as $roleKey) {
 
         $reason = implode(" ; ", $reasonParts);
 
-        $insAssign->bind_param(
-            "iisids",
-            $project_id,
-            $task_id,
-            $task_code,
-            $assigned_student_id,
-            $assigned_score,
-            $reason
-        );
-        $ok = $insAssign->execute();
-
-        if ($ok) {
-            $done++;
+        if (!isset($invitesByStudent[$assigned_student_id])) {
+            $invitesByStudent[$assigned_student_id] = [
+                "role_key" => $normRoleKey, "role_name" => $roleName,
+                "task_ids" => [], "score" => $assigned_score, "reason" => $reason,
+            ];
         }
+        $invitesByStudent[$assigned_student_id]["task_ids"][] = $task_id;
 
         $bulkAssignments[] = [
             "team_id"           => $team_id,
@@ -794,7 +825,51 @@ foreach ($roleOrder as $roleKey) {
     ];
 }
 
-$insAssign->close();
+/*
+|--------------------------------------------------------------------------
+| 7b) Phase 3.11 — one invitation per allocated student. fit_percent is the
+|     same qoyne_compute_student_project_match() value the student sees in
+|     the project opportunities list; dates are the company's own input.
+|--------------------------------------------------------------------------
+*/
+$invitations = [];
+$invitationErrors = [];
+foreach ($invitesByStudent as $sid => $inv) {
+    $fit = qoyne_compute_student_project_match($conn, (int)$sid, $project_id);
+    $created = qoyne_inv_create($conn, [
+        "project_id" => $project_id, "team_id" => $team_id, "company_id" => $company_id_auth,
+        "student_id" => (int)$sid, "role_key" => $inv["role_key"], "role_name" => $inv["role_name"],
+        "task_ids" => $inv["task_ids"], "fit_percent" => $fit["fit_percent"] ?? null,
+        "match_score" => $inv["score"], "match_reason" => $inv["reason"],
+        "response_deadline" => $inviteDates["response_deadline"],
+        "start_date" => $inviteDates["start_date"],
+        "delivery_deadline" => $inviteDates["delivery_deadline"],
+    ]);
+    if ($created["ok"]) {
+        $done += count($inv["task_ids"]);
+        $invitations[] = [
+            "invitation_id" => $created["invitation_id"], "student_id" => (int)$sid,
+            "student_name" => (string)($studentsMap[$sid]["full_name"] ?? ""),
+            "role_name" => $inv["role_name"], "task_ids" => $inv["task_ids"],
+            "fit_percent" => $fit["fit_percent"] ?? null, "status" => QOYNE_INV_PENDING,
+            "status_label" => qoyne_inv_status_label(QOYNE_INV_PENDING),
+        ];
+    } else {
+        $invitationErrors[] = ["student_id" => (int)$sid, "error" => $created["error"]];
+        $unfilledRoles[] = [
+            "role_key" => $inv["role_key"], "role_name" => $inv["role_name"],
+            "filled_count" => 0, "needed_count" => 1,
+            "reason" => "The selected student could not be invited (" . $created["error"] . ").",
+        ];
+    }
+}
+$invitationIdByStudent = array_column($invitations, "invitation_id", "student_id");
+foreach ($bulkAssignments as &$ba) {
+    $sid = (int)$ba["student_id"];
+    $ba["invitation_id"] = $invitationIdByStudent[$sid] ?? null;
+    $ba["invitation_status"] = isset($invitationIdByStudent[$sid]) ? QOYNE_INV_PENDING : null;
+}
+unset($ba);
 
 // UNFILLED (D6, APPROVED): visible on the team itself the moment any role
 // came up short, per §2.6's own acceptance criterion — never discovered
@@ -843,7 +918,7 @@ if ($thread_id > 0 && !empty($chat["created"])) {
 */
 $upTaskTeam = $conn->prepare("
     UPDATE phase3_tasks
-    SET team_id=?, assigned_user_id=NULL, status='ASSIGNED'
+    SET team_id=?, assigned_user_id=NULL, status='OPEN'
     WHERE project_id=?
       AND (status IS NULL OR UPPER(TRIM(status)) NOT IN ('SUBMITTED','REVIEWED','GRADED','SELECTED','NOT_SELECTED'))
 ");
@@ -879,6 +954,13 @@ $match = [
     // Phase 3.6 (D6, APPROVED) — additive fields, existing keys untouched.
     "role_teams"       => $roleTeamsSummary,
     "unfilled_roles"   => $unfilledRoles,
+    // Phase 3.11 — additive.
+    "invitations"      => $invitations,
+    "invitation_dates" => [
+        "response_deadline" => $inviteDates["response_deadline"],
+        "start_date"        => $inviteDates["start_date"],
+        "delivery_deadline" => $inviteDates["delivery_deadline"],
+    ],
 ];
 
 $match_json = json_encode($match, JSON_UNESCAPED_UNICODE);
@@ -919,6 +1001,9 @@ json_out([
     "assignments"      => $bulkAssignments,
     "role_teams"       => $roleTeamsSummary,
     "unfilled_roles"   => $unfilledRoles,
+    "invitations"      => $invitations,
+    "invitations_created" => count($invitations),
+    "invitation_errors" => $invitationErrors,
     "ai_response"      => $aiJson,
     "match"            => $match
 ]);

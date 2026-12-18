@@ -2465,5 +2465,6 @@ document.getElementById("logoutBtn")?.addEventListener("click", async function(e
     updateLangSwitchUI(getLangSafe());
   })();
 </script>
+<script src="assets/js/notifications.js" defer></script>
 </body>
 </html>

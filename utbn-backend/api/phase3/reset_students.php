@@ -129,6 +129,10 @@ try {
   // 4) Assignments, teams — same order/tables as match.php's own re-match
   //    cleanup (assignments -> members -> teams).
   // ---------------------------------------------------------------------
+  // Phase 3.11: this project's invitations and the notifications about them
+  // (and about its completion) are student state of this project as well.
+  $runByProject("DELETE FROM student_notifications WHERE project_id=?", "student_notifications");
+  $runByProject("DELETE FROM phase3_invitations WHERE project_id=?", "phase3_invitations");
   $runByProject("DELETE FROM phase3_task_assignments WHERE project_id=?", "phase3_task_assignments");
   $runByProject("DELETE FROM phase3_team_members WHERE project_id=?", "phase3_team_members");
   $runByProject("DELETE FROM phase3_teams WHERE project_id=?", "phase3_teams");

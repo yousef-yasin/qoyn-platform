@@ -172,6 +172,16 @@ if (isset($_SESSION["role"]) && $_SESSION["role"] !== "partner") { header("Locat
     .mermaid-box{margin-top:10px;background:#fbfdff;border:1px solid var(--line);border-radius:12px;padding:12px;overflow-x:auto}
     .match-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 13px;border:1px solid var(--line);border-radius:11px;font-size:12.5px;margin-top:8px;background:#fff}
     .match-pct{font-weight:900;color:var(--navy)}
+    /* Phase 3.11 invitations + completion */
+    .inv-dates{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+    .inv-row{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:10px 13px;border:1px solid var(--line);border-radius:11px;font-size:12.5px;margin-top:8px;background:#fff}
+    .inv-row .m{color:var(--muted);font-size:11.5px}
+    .inv-st{font-size:10.5px;font-weight:800;padding:3px 9px;border-radius:999px;border:1px solid var(--line);color:var(--muted);background:#fff;white-space:normal;text-align:center}
+    .inv-st.PENDING{color:#8a5a12;background:rgba(224,145,47,.1);border-color:rgba(224,145,47,.24)}
+    .inv-st.ACCEPTED{color:#0a7c53;background:rgba(18,165,110,.09);border-color:rgba(18,165,110,.22)}
+    .inv-st.DECLINED{color:#a83a33;background:rgba(224,82,74,.09);border-color:rgba(224,82,74,.22)}
+    .inv-st.CLOSED_ACCEPTED_OTHER{color:#1F3A7A;background:#E8EEFB;border-color:#C9D6F3}
+    @media (max-width:720px){.inv-dates{grid-template-columns:1fr}.inv-row{grid-template-columns:1fr auto}}
 
     /* ===== Luma copilot panel ===== */
     .luma{position:sticky;top:98px;height:calc(100vh - 122px);display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow-md);overflow:hidden}
@@ -509,6 +519,22 @@ if (isset($_SESSION["role"]) && $_SESSION["role"] !== "partner") { header("Locat
               </div>
               <div class="statusline muted" id="resetStudentsMsg" hidden></div>
             </details>
+          </div>
+
+          <!-- Phase 3.11: Auto Assign sends invitations; students join only when they accept. -->
+          <div class="actions-block" id="invitationsBlock" hidden style="margin-top:14px">
+            <h4 data-i18n="company_phase3_inv_heading">Invitations &amp; completion</h4>
+            <p class="s" data-i18n="company_phase3_inv_sub">Auto Assign sends each selected student an invitation with these dates. A student joins the team only after accepting; declined or expired seats stay unfilled.</p>
+            <div class="inv-dates">
+              <div><label class="flabel" for="invResponseDeadline" data-i18n="company_phase3_inv_response_deadline">Response deadline</label><input class="field" type="datetime-local" id="invResponseDeadline"/></div>
+              <div><label class="flabel" for="invStartDate" data-i18n="company_phase3_inv_start_date">Project start date</label><input class="field" type="date" id="invStartDate"/></div>
+              <div><label class="flabel" for="invDeliveryDeadline" data-i18n="company_phase3_inv_delivery_deadline">Delivery deadline</label><input class="field" type="date" id="invDeliveryDeadline"/></div>
+            </div>
+            <div id="invList" style="margin-top:12px"></div>
+            <div class="statusline muted" id="completionStatus" hidden></div>
+            <div class="btnrow">
+              <button class="btn gold small" type="button" id="btnCompleteProject" hidden data-i18n="company_phase3_complete_btn">Complete project (final evaluation)</button>
+            </div>
           </div>
 
           <div id="matchList" style="margin-top:16px"></div>
@@ -1682,6 +1708,7 @@ function renderProjectActions(){
   set("btnMatchPhase3", !!conv);
   set("btnFinalizePhase3", !!conv);
   set("btnResetPhase3Students", !!conv);
+  set("invitationsBlock", !!conv);
   const h = document.getElementById("actionsHeading");
   const s = document.getElementById("actionsSub");
   if (h && s){
@@ -1767,6 +1794,7 @@ document.getElementById("btnConvertQoyn").addEventListener("click", async () => 
 let __matchAnnounced = 0;
 async function loadMatches(){
   if (!LAST_PROJECT_ID) return;
+  loadProjectInvitations();
   const r = await getJson(`phase3/company_project_matches.php?id=${LAST_PROJECT_ID}`);
   if (!r.ok) return;
   setTabVisible("matching", true);
@@ -1783,13 +1811,90 @@ async function loadMatches(){
 
 document.getElementById("btnMatchPhase3").addEventListener("click", async ()=>{
   if(!ensureProjectIdFromStorage()){ chatLuma(tSafe("company_phase3_chat_save_project_first","Save the project first.")); return; }
+  const dates = {
+    response_deadline: (document.getElementById("invResponseDeadline").value || "").replace("T", " "),
+    start_date: document.getElementById("invStartDate").value || "",
+    delivery_deadline: document.getElementById("invDeliveryDeadline").value || "",
+  };
+  if (!dates.response_deadline || !dates.start_date || !dates.delivery_deadline){
+    // The backend enforces this too (DATES_REQUIRED); asking first saves a round trip.
+    document.getElementById("invitationsBlock").hidden = false;
+    document.getElementById("invitationsBlock").scrollIntoView({ behavior:"smooth", block:"center" });
+    chatLuma(tSafe("company_phase3_inv_dates_needed","Enter the response deadline, project start date and delivery deadline (Invitations & completion) before Auto Assign."));
+    return;
+  }
   chatSys(tSafe("company_phase3_chat_auto_assigning","Auto-assigning students…"));
-  const r = await postJson("phase3/match.php", { project_id: LAST_PROJECT_ID });
-  if(!r.ok){ chatLuma(tFmt("company_phase3_chat_match_failed", { err: (r.json.error || r.status), msgSuffix: (r.json.message ? " — " + r.json.message : "") })); return; }
+  const r = await postJson("phase3/match.php", Object.assign({ project_id: LAST_PROJECT_ID }, dates));
+  if(!r.ok){ chatLuma(tFmt("company_phase3_chat_match_failed", { err: (r.json.error || r.status), msgSuffix: (r.json.message ? " — " + r.json.message : "") })); await loadProjectInvitations(); return; }
   if (r.json.project_id) setProjectId(r.json.project_id);
-  const a = (r.json.match && Array.isArray(r.json.match.assignments)) ? r.json.match.assignments : (Array.isArray(r.json.assignments) ? r.json.assignments : []);
-  chatLuma(tFmt("company_phase3_chat_auto_assign_complete", { n: a.length }));
+  const sent = Number(r.json.invitations_created || 0);
+  const unfilled = Array.isArray(r.json.unfilled_roles) ? r.json.unfilled_roles.length : 0;
+  chatLuma(tFmt("company_phase3_chat_invitations_sent", { n: sent, u: unfilled },
+    "Invitations sent to {n} student(s). Students join the team only after accepting. Unfilled roles: {u}."));
   await loadMatches();
+  await loadProjectInvitations();
+});
+
+/* Phase 3.11 -- invitation statuses + the company's final evaluation (Complete project). */
+const INV_STATUS_KEYS = { PENDING:"inv_status_pending", ACCEPTED:"inv_status_accepted", DECLINED:"inv_status_declined",
+  EXPIRED:"inv_status_expired", CLOSED_ACCEPTED_OTHER:"inv_status_closed_other" };
+function invStatusText(inv){
+  const k = INV_STATUS_KEYS[inv.status];
+  const v = k ? tSafe(k, inv.status_label) : "";
+  return (v && v !== k) ? v : (inv.status_label || inv.status);
+}
+function fmtInvDate(v){ return v ? escHtml(String(v).replace("T"," ").slice(0, 16)) : "—"; }
+async function loadProjectInvitations(){
+  if (!LAST_PROJECT_ID) return;
+  const r = await getJson(`phase3/project_invitations.php?project_id=${LAST_PROJECT_ID}`);
+  const list = document.getElementById("invList");
+  const st = document.getElementById("completionStatus");
+  const btn = document.getElementById("btnCompleteProject");
+  if (!list || !r.ok){ if (list) list.innerHTML = ""; return; }
+  const invs = r.json.invitations || [];
+  if (invs.length){
+    const first = invs[0];
+    const rd = document.getElementById("invResponseDeadline");
+    if (!rd.value && first.response_deadline) rd.value = String(first.response_deadline).replace(" ", "T").slice(0, 16);
+    const sd = document.getElementById("invStartDate"); if (!sd.value && first.start_date) sd.value = first.start_date;
+    const dd = document.getElementById("invDeliveryDeadline"); if (!dd.value && first.delivery_deadline) dd.value = first.delivery_deadline;
+  }
+  list.innerHTML = invs.length ? invs.map(i => `
+    <div class="inv-row">
+      <div><b>${escHtml(i.student_name || ("#" + i.student_id))}</b><div class="m">${escHtml(i.role_name || "")}</div></div>
+      <div class="m">${escHtml(tSafe("company_phase3_inv_respond_by","Respond by"))}: ${fmtInvDate(i.response_deadline)}</div>
+      <span class="match-pct">${i.fit_percent === null ? "—" : escHtml(i.fit_percent) + "%"}</span>
+      <span class="inv-st ${escAttr(i.status)}">${escHtml(invStatusText(i))}</span>
+    </div>`).join("")
+    : `<p class="muted" style="font-size:12.5px;margin:0">${escHtml(tSafe("company_phase3_inv_none","No invitations sent yet. Set the dates above, then run Auto Assign."))}</p>`;
+
+  const c = r.json.completion || {};
+  const reasons = {
+    NO_TEAM: ["company_phase3_complete_no_team", "No team yet."],
+    ALREADY_COMPLETED: ["company_phase3_complete_done", "Completed — final evaluation recorded. Team members can receive new invitations."],
+    NO_ACTIVE_MEMBERS: ["company_phase3_complete_no_members", "No student has accepted an invitation yet."],
+    WORK_NOT_SUBMITTED: ["company_phase3_complete_not_submitted", "Waiting for submissions: {list}"],
+    EVALUATION_PENDING: ["company_phase3_complete_not_reviewed", "Review every submitted task before completing: {list}"],
+  };
+  const rs = c.ready ? ["company_phase3_complete_ready", "All required work is submitted and reviewed. You can complete the project."] : (reasons[c.reason] || null);
+  st.hidden = !rs;
+  if (rs){
+    const lst = (c.reason === "WORK_NOT_SUBMITTED" ? c.not_submitted : c.not_reviewed) || [];
+    st.textContent = tFmt(rs[0], { list: lst.join(", ") }, rs[1]);
+    st.className = "statusline " + (c.ready || c.reason === "ALREADY_COMPLETED" ? "statusOk" : "muted");
+  }
+  btn.hidden = !(c.ready || c.reason === "WORK_NOT_SUBMITTED" || c.reason === "EVALUATION_PENDING");
+  btn.disabled = !c.ready;
+}
+document.getElementById("btnCompleteProject").addEventListener("click", async ()=>{
+  if (!ensureProjectIdFromStorage()) return;
+  if (!window.confirm(tSafe("company_phase3_complete_confirm", "Record your final evaluation and complete this project? The team members' project ends and they become eligible for new invitations. This cannot be undone."))) return;
+  const btn = document.getElementById("btnCompleteProject");
+  btn.disabled = true;
+  const r = await postJson("phase3/project_complete.php", { project_id: LAST_PROJECT_ID });
+  if (!r.ok) chatLuma(tFmt("company_phase3_complete_failed", { err: (r.json.message || r.json.error || r.status) }, "Could not complete the project: {err}"));
+  else chatSys(tSafe("company_phase3_complete_done", "Completed — final evaluation recorded. Team members can receive new invitations."));
+  await loadProjectInvitations();
 });
 
 function resetStudentsMsg(t, ok){
@@ -1803,7 +1908,7 @@ document.getElementById("btnResetPhase3Students").addEventListener("click", asyn
   if(!ensureProjectIdFromStorage()){ chatLuma(tSafe("company_phase3_chat_save_project_first","Save the project first.")); return; }
   const confirmMsg = tSafe(
     "company_phase3_reset_students_confirm",
-    "This permanently removes ALL student teams, task assignments, submissions, reviews and GitHub tracking for this project (including students who never started). The project's blueprint, tasks and requirements are kept. This cannot be undone. Continue?"
+    "This permanently removes ALL student invitations, notifications, teams, task assignments, submissions, reviews and GitHub tracking for this project (including students who never started). The project's blueprint, tasks and requirements are kept. This cannot be undone. Continue?"
   );
   if (!window.confirm(confirmMsg)) return;
 

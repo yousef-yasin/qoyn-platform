@@ -2525,5 +2525,6 @@ document.getElementById("logoutBtn")?.addEventListener("click", async function(e
   window.location.href = "login.html";
 });
 </script>
+<script src="assets/js/notifications.js" defer></script>
 </body>
 </html>

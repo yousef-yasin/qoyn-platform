@@ -569,10 +569,15 @@ function phase3_archive_team_chat_if_completed(mysqli $conn, int $project_id, in
     $up->execute();
     $up->close();
 
+    // Phase 3.11: every assigned task now has a submission, i.e. all required
+    // work has reached the company. This is NOT completion: the team is marked
+    // SUBMITTED and its members stay ACTIVE (one active project per student)
+    // until the company's final evaluation (api/phase3/project_complete.php ->
+    // qoyne_project_complete()), which marks the team and members COMPLETED.
     $upTeam = $conn->prepare("
       UPDATE phase3_teams
-      SET status='COMPLETED'
-      WHERE id=? AND status='ACTIVE'
+      SET status='SUBMITTED'
+      WHERE id=? AND status IN ('ACTIVE','UNFILLED')
     ");
     if (!$upTeam) {
       throw new Exception($conn->error);
@@ -580,18 +585,6 @@ function phase3_archive_team_chat_if_completed(mysqli $conn, int $project_id, in
     $upTeam->bind_param("i", $team_id);
     $upTeam->execute();
     $upTeam->close();
-
-    $upMembers = $conn->prepare("
-      UPDATE phase3_team_members
-      SET member_status='COMPLETED'
-      WHERE team_id=? AND member_status='ACTIVE'
-    ");
-    if (!$upMembers) {
-      throw new Exception($conn->error);
-    }
-    $upMembers->bind_param("i", $team_id);
-    $upMembers->execute();
-    $upMembers->close();
 
     $conn->commit();
   } catch (Throwable $e) {
