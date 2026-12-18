@@ -173,7 +173,6 @@ if (isset($_SESSION["role"]) && $_SESSION["role"] !== "partner") { header("Locat
     .match-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 13px;border:1px solid var(--line);border-radius:11px;font-size:12.5px;margin-top:8px;background:#fff}
     .match-pct{font-weight:900;color:var(--navy)}
     /* Phase 3.11 invitations + completion */
-    .inv-dates{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
     .inv-row{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:10px 13px;border:1px solid var(--line);border-radius:11px;font-size:12.5px;margin-top:8px;background:#fff}
     .inv-row .m{color:var(--muted);font-size:11.5px}
     .inv-st{font-size:10.5px;font-weight:800;padding:3px 9px;border-radius:999px;border:1px solid var(--line);color:var(--muted);background:#fff;white-space:normal;text-align:center}
@@ -181,7 +180,26 @@ if (isset($_SESSION["role"]) && $_SESSION["role"] !== "partner") { header("Locat
     .inv-st.ACCEPTED{color:#0a7c53;background:rgba(18,165,110,.09);border-color:rgba(18,165,110,.22)}
     .inv-st.DECLINED{color:#a83a33;background:rgba(224,82,74,.09);border-color:rgba(224,82,74,.22)}
     .inv-st.CLOSED_ACCEPTED_OTHER{color:#1F3A7A;background:#E8EEFB;border-color:#C9D6F3}
-    @media (max-width:720px){.inv-dates{grid-template-columns:1fr}.inv-row{grid-template-columns:1fr auto}}
+    @media (max-width:720px){.inv-row{grid-template-columns:1fr auto}}
+    /* Phase 3.12 project timeline */
+    .tl-block{border:1.5px solid rgba(224,145,47,.45);background:linear-gradient(180deg,#fffaf1,#fff 60%)}
+    .tl-head{display:flex;gap:12px;align-items:flex-start}
+    .tl-icon{font-size:22px;line-height:1}
+    .tl-head h4{font-size:14.5px!important}
+    .tl-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+    .tl-fields .flabel{margin-top:6px}
+    .tl-hint{font-size:11px;color:var(--muted);line-height:1.5;margin-top:5px}
+    .tl-summary{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 12px}
+    .tl-chip{display:inline-flex;flex-direction:column;gap:2px;padding:8px 12px;border-radius:11px;background:#fff;border:1px solid var(--line);font-size:12.5px;color:var(--navy);font-weight:800}
+    .tl-chip small{font-size:10.5px;font-weight:700;color:var(--muted)}
+    .tl-field-err{border-color:#e0524a!important;box-shadow:0 0 0 3px rgba(224,82,74,.12)}
+    .tl-assign{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:16px;padding-top:14px;border-top:1px dashed var(--line)}
+    .tl-gate{font-size:12px;color:var(--muted);flex:1;min-width:200px}
+    .tl-gate.ok{color:#0f8a57;font-weight:700}
+    #btnMatchPhase3:disabled{opacity:.55;cursor:not-allowed;filter:grayscale(.3)}
+    .tl-block [hidden]{display:none!important}
+    .tl-fields .field:disabled{background:#f3f5f9;color:var(--muted);cursor:not-allowed;opacity:1}
+    @media (max-width:720px){.tl-fields{grid-template-columns:1fr}}
 
     /* ===== Luma copilot panel ===== */
     .luma{position:sticky;top:98px;height:calc(100vh - 122px);display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow-md);overflow:hidden}
@@ -513,7 +531,6 @@ if (isset($_SESSION["role"]) && $_SESSION["role"] !== "partner") { header("Locat
               <summary data-i18n="company_phase3_more_actions_summary">More actions</summary>
               <div class="btnrow">
                 <button class="btn secondary small" type="button" id="btnCopyBlueprint" data-i18n="company_phase3_copy_blueprint_btn">Copy full Blueprint</button>
-                <button class="btn secondary small" type="button" id="btnMatchPhase3" data-i18n="company_phase3_auto_assign_btn">Auto Assign Students</button>
                 <button class="btn secondary small" type="button" id="btnFinalizePhase3" data-i18n="company_phase3_finalize_publish_btn">Finalize &amp; Publish</button>
                 <button class="btn danger small" type="button" id="btnResetPhase3Students" data-i18n="company_phase3_reset_students_btn">Reset Student Phase 3</button>
               </div>
@@ -521,15 +538,50 @@ if (isset($_SESSION["role"]) && $_SESSION["role"] !== "partner") { header("Locat
             </details>
           </div>
 
+          <!-- Phase 3.12: the project timeline, saved on the project before Auto Assign
+               (api/phase3/project_timeline.php); Auto Assign sends these dates with every invitation. -->
+          <div class="actions-block tl-block" id="timelineBlock" hidden style="margin-top:14px">
+            <div class="tl-head">
+              <span class="tl-icon" aria-hidden="true">&#128197;</span>
+              <div>
+                <h4 data-i18n="company_phase3_tl_heading">Project Timeline</h4>
+                <p class="s" data-i18n="company_phase3_tl_sub">Set when the project starts and ends, and how long students have to answer their invitations. Auto Assign sends these dates with every invitation.</p>
+              </div>
+            </div>
+            <div class="tl-summary" id="tlSummary" hidden></div>
+            <div class="statusline tl-locked" id="tlLocked" hidden></div>
+            <div class="tl-fields">
+              <div>
+                <label class="flabel" for="tlStartDate" data-i18n="company_phase3_tl_start">Project Start Date</label>
+                <input class="field" type="date" id="tlStartDate" aria-describedby="tlStartHint"/>
+                <div class="tl-hint" id="tlStartHint" data-i18n="company_phase3_tl_start_hint">The planned beginning of project execution.</div>
+              </div>
+              <div>
+                <label class="flabel" for="tlEndDate" data-i18n="company_phase3_tl_end">Project End Date</label>
+                <input class="field" type="date" id="tlEndDate" aria-describedby="tlEndHint"/>
+                <div class="tl-hint" id="tlEndHint" data-i18n="company_phase3_tl_end_hint">The planned completion date. Students deliver by this date.</div>
+              </div>
+              <div>
+                <label class="flabel" for="tlDeadline" data-i18n="company_phase3_tl_deadline">Invitation Acceptance Deadline</label>
+                <input class="field" type="datetime-local" id="tlDeadline" aria-describedby="tlDeadlineHint"/>
+                <div class="tl-hint" id="tlDeadlineHint" data-i18n="company_phase3_tl_deadline_hint">The last moment students can accept or decline their invitation. Unanswered invitations then expire. It must be in the future and on or before the start date.</div>
+              </div>
+            </div>
+            <div class="tl-hint tl-tz" id="tlTz" hidden></div>
+            <div class="btnrow">
+              <button class="btn secondary small" type="button" id="btnSaveTimeline" data-i18n="company_phase3_tl_save_btn">Save timeline</button>
+            </div>
+            <div class="statusline muted" id="tlMsg" hidden role="status" aria-live="polite"></div>
+            <div class="tl-assign">
+              <button class="btn gold" type="button" id="btnMatchPhase3" data-i18n="company_phase3_auto_assign_btn">Auto Assign Students</button>
+              <span class="tl-gate" id="autoAssignGate" role="status" aria-live="polite"></span>
+            </div>
+          </div>
+
           <!-- Phase 3.11: Auto Assign sends invitations; students join only when they accept. -->
           <div class="actions-block" id="invitationsBlock" hidden style="margin-top:14px">
             <h4 data-i18n="company_phase3_inv_heading">Invitations &amp; completion</h4>
             <p class="s" data-i18n="company_phase3_inv_sub">Auto Assign sends each selected student an invitation with these dates. A student joins the team only after accepting; declined or expired seats stay unfilled.</p>
-            <div class="inv-dates">
-              <div><label class="flabel" for="invResponseDeadline" data-i18n="company_phase3_inv_response_deadline">Response deadline</label><input class="field" type="datetime-local" id="invResponseDeadline"/></div>
-              <div><label class="flabel" for="invStartDate" data-i18n="company_phase3_inv_start_date">Project start date</label><input class="field" type="date" id="invStartDate"/></div>
-              <div><label class="flabel" for="invDeliveryDeadline" data-i18n="company_phase3_inv_delivery_deadline">Delivery deadline</label><input class="field" type="date" id="invDeliveryDeadline"/></div>
-            </div>
             <div id="invList" style="margin-top:12px"></div>
             <div class="statusline muted" id="completionStatus" hidden></div>
             <div class="btnrow">
@@ -1709,6 +1761,8 @@ function renderProjectActions(){
   set("btnFinalizePhase3", !!conv);
   set("btnResetPhase3Students", !!conv);
   set("invitationsBlock", !!conv);
+  set("timelineBlock", !!conv);
+  if (conv && LAST_PROJECT_ID && TL_LOADING_FOR !== LAST_PROJECT_ID && !(TIMELINE && TIMELINE.project_id === LAST_PROJECT_ID)) loadProjectTimeline();
   const h = document.getElementById("actionsHeading");
   const s = document.getElementById("actionsSub");
   if (h && s){
@@ -1795,6 +1849,7 @@ let __matchAnnounced = 0;
 async function loadMatches(){
   if (!LAST_PROJECT_ID) return;
   loadProjectInvitations();
+  loadProjectTimeline();
   const r = await getJson(`phase3/company_project_matches.php?id=${LAST_PROJECT_ID}`);
   if (!r.ok) return;
   setTabVisible("matching", true);
@@ -1809,23 +1864,219 @@ async function loadMatches(){
   }
 }
 
+/* Phase 3.12 -- Project Timeline. Saved on the project (phase3/project_timeline.php);
+   Auto Assign sends the saved dates with every invitation, so the page never posts
+   dates to match.php. Dates are handled as plain wall-clock strings in platform time:
+   they are never parsed with the browser's local time zone, so nothing shifts. */
+let TIMELINE = null;        // last payload from phase3/project_timeline.php
+let TIMELINE_CLOCK = null;  // the platform clock: { serverMs, clientMs }
+let SPEC_APPROVED = null;   // null = not known yet
+let TL_REQ = 0;             // only the latest timeline request is applied
+let TL_LOADING_FOR = 0;     // project whose timeline is being loaded
+let TL_LOAD_FAILED = false;
+const TL_REASON_KEYS = {
+  DATES_REQUIRED: ["company_phase3_tl_err_required", "Enter the project start date, the project end date and the invitation acceptance deadline."],
+  DATE_FORMAT: ["company_phase3_tl_err_format", "One of the dates is not a valid date."],
+  DEADLINE_PAST: ["company_phase3_tl_err_deadline_past", "The invitation acceptance deadline must be in the future."],
+  START_BEFORE_DEADLINE: ["company_phase3_tl_err_start_before_deadline", "The project cannot start before the invitation acceptance deadline."],
+  END_NOT_AFTER_START: ["company_phase3_tl_err_end_not_after_start", "The project end date must be after the project start date."],
+  INVITATIONS_AWAITING_RESPONSE: ["company_phase3_tl_locked_pending", "The timeline cannot be changed while invitations are awaiting the students' responses."],
+  PROJECT_STARTED: ["company_phase3_tl_locked_started", "The timeline cannot be changed: students have already joined this project."],
+  CHECK_FAILED: ["company_phase3_tl_locked_check_failed", "The project's invitations could not be checked. Please try again."],
+};
+const TL_FIELD_BY_REASON = { DEADLINE_PAST:"tlDeadline", START_BEFORE_DEADLINE:"tlStartDate", END_NOT_AFTER_START:"tlEndDate" };
+function tt(key, fallback){ const v = tSafe(key, fallback); return (v && v !== key) ? v : fallback; }
+function tlReasonText(reason, serverMsg){ const k = TL_REASON_KEYS[reason]; return k ? tt(k[0], k[1]) : (serverMsg || reason || ""); }
+function tlLang(){ return (document.documentElement.lang || localStorage.getItem("lang") || "en") === "ar" ? "ar" : "en"; }
+/* "Y-m-d" or "Y-m-d H:i[:s]" (or "T") -> { ms, hasTime } read as UTC wall-clock; null if not a real date. */
+function tlParts(s){
+  const m = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?$/.exec(String(s || "").trim());
+  if (!m) return null;
+  const y = +m[1], mo = +m[2], d = +m[3], h = +(m[4] || 0), mi = +(m[5] || 0), se = +(m[6] || 0);
+  if (h > 23 || mi > 59 || se > 59) return null;
+  const ms = Date.UTC(y, mo - 1, d, h, mi, se);
+  const dt = new Date(ms);
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return null; // e.g. 2027-02-30
+  return { ms, hasTime: m[4] !== undefined };
+}
+function tlServerNowMs(){ return TIMELINE_CLOCK ? TIMELINE_CLOCK.serverMs + (Date.now() - TIMELINE_CLOCK.clientMs) : null; }
+function tlFmt(s, withTime){
+  const p = tlParts(s);
+  if (!p) return "—";
+  const o = { timeZone:"UTC", weekday:"short", year:"numeric", month:"long", day:"numeric" };
+  if (withTime){ o.hour = "2-digit"; o.minute = "2-digit"; }
+  try { return new Intl.DateTimeFormat(tlLang() === "ar" ? "ar-JO" : "en-GB", o).format(new Date(p.ms)); } catch (e) { return String(s); }
+}
+/* The same rules as qoyne_inv_validate_dates() on the server, checked against the platform clock. */
+function tlValidate(v){
+  if (!v.start_date) return { reason:"DATES_REQUIRED", field:"tlStartDate" };
+  if (!v.end_date) return { reason:"DATES_REQUIRED", field:"tlEndDate" };
+  if (!v.response_deadline) return { reason:"DATES_REQUIRED", field:"tlDeadline" };
+  const r = tlParts(v.response_deadline), s = tlParts(v.start_date), e = tlParts(v.end_date);
+  if (!s || s.hasTime) return { reason:"DATE_FORMAT", field:"tlStartDate" };
+  if (!e || e.hasTime) return { reason:"DATE_FORMAT", field:"tlEndDate" };
+  if (!r || !r.hasTime) return { reason:"DATE_FORMAT", field:"tlDeadline" };
+  const now = tlServerNowMs();
+  if (now !== null && r.ms <= now) return { reason:"DEADLINE_PAST", field:"tlDeadline" };
+  if (s.ms < r.ms - (r.ms % 86400000)) return { reason:"START_BEFORE_DEADLINE", field:"tlStartDate" };
+  if (e.ms <= s.ms) return { reason:"END_NOT_AFTER_START", field:"tlEndDate" };
+  return null;
+}
+function tlInputs(){
+  return {
+    response_deadline: (document.getElementById("tlDeadline").value || "").replace("T", " "),
+    start_date: document.getElementById("tlStartDate").value || "",
+    end_date: document.getElementById("tlEndDate").value || "",
+  };
+}
+function tlSavedAsInputs(){
+  const t = (TIMELINE && TIMELINE.timeline) || {};
+  return { response_deadline: t.response_deadline ? String(t.response_deadline).slice(0, 16) : "",
+           start_date: t.start_date || "", end_date: t.end_date || "" };
+}
+function tlDirty(){
+  const a = tlInputs(), b = tlSavedAsInputs();
+  return a.response_deadline.slice(0, 16) !== b.response_deadline || a.start_date !== b.start_date || a.end_date !== b.end_date;
+}
+function tlMsg(text, ok){
+  const el = document.getElementById("tlMsg");
+  el.hidden = !text; el.textContent = text || "";
+  el.className = "statusline " + (ok === true ? "statusOk" : (ok === false ? "statusErr" : "muted"));
+}
+function tlMarkField(id){
+  ["tlStartDate","tlEndDate","tlDeadline"].forEach(f => {
+    const el = document.getElementById(f);
+    el.classList.toggle("tl-field-err", f === id);
+    if (f === id) el.setAttribute("aria-invalid", "true"); else el.removeAttribute("aria-invalid");
+  });
+}
+function applyTimelinePayload(j, fillInputs){
+  TIMELINE = j;
+  SPEC_APPROVED = !!j.spec_approved;
+  const sn = tlParts(j.server_now);
+  TIMELINE_CLOCK = sn ? { serverMs: sn.ms, clientMs: Date.now() } : null;
+  if (fillInputs){
+    const v = tlSavedAsInputs();
+    document.getElementById("tlStartDate").value = v.start_date;
+    document.getElementById("tlEndDate").value = v.end_date;
+    document.getElementById("tlDeadline").value = v.response_deadline.replace(" ", "T");
+    tlMarkField(null);
+  }
+  renderTimeline();
+}
+async function loadProjectTimeline(){
+  if (!LAST_PROJECT_ID) return;
+  const req = ++TL_REQ, pid = LAST_PROJECT_ID;
+  TL_LOADING_FOR = pid;
+  TL_LOAD_FAILED = false;
+  TIMELINE = null;
+  renderAutoAssignGate();
+  const r = await getJson(`phase3/project_timeline.php?project_id=${pid}`);
+  if (req !== TL_REQ || pid !== LAST_PROJECT_ID) return;   // a newer request or another project took over
+  TL_LOADING_FOR = 0;
+  if (!r.ok){ TL_LOAD_FAILED = true; tlMsg(tt("company_phase3_tl_load_failed", "The project timeline could not be loaded."), false); renderAutoAssignGate(); return; }
+  applyTimelinePayload(r.json, true);
+}
+function renderTimeline(){
+  const j = TIMELINE;
+  if (!j) { renderAutoAssignGate(); return; }
+  const t = j.timeline || {};
+  const sum = document.getElementById("tlSummary");
+  if (t.complete){
+    const chip = (k, f, v) => `<span class="tl-chip"><small>${escHtml(tt(k, f))}</small>${escHtml(v)}</span>`;
+    sum.innerHTML = chip("company_phase3_tl_start", "Project Start Date", tlFmt(t.start_date, false))
+      + chip("company_phase3_tl_end", "Project End Date", tlFmt(t.end_date, false))
+      + chip("company_phase3_tl_deadline", "Invitation Acceptance Deadline", tlFmt(t.response_deadline, true));
+    sum.hidden = false;
+  } else {
+    sum.innerHTML = ""; sum.hidden = true;
+  }
+  const editable = !!j.editable;
+  ["tlStartDate","tlEndDate","tlDeadline"].forEach(id => { document.getElementById(id).disabled = !editable; });
+  const save = document.getElementById("btnSaveTimeline");
+  save.hidden = !editable;
+  save.textContent = t.complete ? tt("company_phase3_tl_update_btn", "Update timeline") : tt("company_phase3_tl_save_btn", "Save timeline");
+  const lk = document.getElementById("tlLocked");
+  lk.hidden = editable;
+  lk.textContent = editable ? "" : tlReasonText(j.locked_reason, j.locked_message) + " "
+    + tt("company_phase3_tl_locked_note", "Invitations already sent keep the dates they were sent with.");
+  const tz = document.getElementById("tlTz");
+  const tzLabel = j.timezone_label || j.timezone || "";
+  tz.hidden = !tzLabel;
+  tz.textContent = tFmt("company_phase3_tl_tz", { tz: tzLabel }, "The deadline time is in platform time ({tz}).");
+  renderAutoAssignGate();
+}
+function autoAssignBlockReason(){
+  if (!TIMELINE) return TL_LOAD_FAILED ? tt("company_phase3_tl_load_failed", "The project timeline could not be loaded.")
+                                       : tt("company_phase3_tl_gate_loading", "Checking the project timeline…");
+  if (SPEC_APPROVED === false) return tt("company_phase3_tl_gate_not_approved", "Approve the specification first (Tasks tab → Specification review & approval).");
+  const t = TIMELINE.timeline || {};
+  if (!t.complete) return tt("company_phase3_tl_gate_no_dates", "Save the project timeline above to enable Auto Assign.");
+  if (!TIMELINE.editable){
+    return TIMELINE.locked_reason === "INVITATIONS_AWAITING_RESPONSE"
+      ? tt("company_phase3_tl_gate_pending", "Auto Assign is unavailable while invitations are awaiting the students' responses.")
+      : (TIMELINE.locked_reason === "PROJECT_STARTED"
+        ? tt("company_phase3_tl_gate_started", "Auto Assign is unavailable: students have already joined this project.")
+        : tlReasonText(TIMELINE.locked_reason, TIMELINE.locked_message));
+  }
+  const bad = tlValidate({ response_deadline: t.response_deadline, start_date: t.start_date, end_date: t.end_date });
+  if (bad) return tlReasonText(bad.reason) + " " + tt("company_phase3_tl_gate_update", "Update the timeline above.");
+  if (tlDirty()) return tt("company_phase3_tl_gate_unsaved", "Save your timeline changes before Auto Assign.");
+  return null;
+}
+function renderAutoAssignGate(){
+  const btn = document.getElementById("btnMatchPhase3");
+  const gate = document.getElementById("autoAssignGate");
+  if (!btn || !gate) return;
+  const reason = autoAssignBlockReason();
+  btn.disabled = !!reason;
+  btn.setAttribute("aria-describedby", "autoAssignGate");
+  gate.textContent = reason || tt("company_phase3_tl_gate_ready", "Ready: invitations will be sent with the saved timeline.");
+  gate.className = "tl-gate" + (reason ? "" : " ok");
+}
+["tlStartDate","tlEndDate","tlDeadline"].forEach(id => {
+  document.getElementById(id).addEventListener("input", () => { tlMarkField(null); tlMsg(""); renderAutoAssignGate(); });
+});
+document.addEventListener("languageChanged", renderTimeline);
+document.getElementById("btnSaveTimeline").addEventListener("click", async ()=>{
+  if(!ensureProjectIdFromStorage()){ tlMsg(tSafe("company_phase3_chat_save_project_first","Save the project first."), false); return; }
+  const v = tlInputs();
+  const bad = tlValidate(v);
+  if (bad){ tlMarkField(bad.field); tlMsg(tlReasonText(bad.reason), false); document.getElementById(bad.field).focus(); return; }
+  const btn = document.getElementById("btnSaveTimeline");
+  btn.disabled = true;
+  const r = await postJson("phase3/project_timeline.php", Object.assign({ project_id: LAST_PROJECT_ID }, v));
+  btn.disabled = false;
+  if (!r.ok){
+    const j = r.json || {};
+    if (j.reason) tlMarkField(TL_FIELD_BY_REASON[j.reason] || null);
+    tlMsg(j.reason ? tlReasonText(j.reason, j.message)
+      : (j.error === "PROJECT_BUSY" ? tt("company_phase3_tl_busy", "Another action is running on this project. Try again in a moment.")
+        : tFmt("company_phase3_tl_save_failed", { err: j.error || r.status }, "The timeline could not be saved ({err}).")), false);
+    if (j.error === "TIMELINE_LOCKED") await loadProjectTimeline();
+    return;
+  }
+  applyTimelinePayload(r.json, true);
+  tlMsg(tt("company_phase3_tl_saved", "Timeline saved. Auto Assign will send these dates with every invitation."), true);
+});
 document.getElementById("btnMatchPhase3").addEventListener("click", async ()=>{
   if(!ensureProjectIdFromStorage()){ chatLuma(tSafe("company_phase3_chat_save_project_first","Save the project first.")); return; }
-  const dates = {
-    response_deadline: (document.getElementById("invResponseDeadline").value || "").replace("T", " "),
-    start_date: document.getElementById("invStartDate").value || "",
-    delivery_deadline: document.getElementById("invDeliveryDeadline").value || "",
-  };
-  if (!dates.response_deadline || !dates.start_date || !dates.delivery_deadline){
-    // The backend enforces this too (DATES_REQUIRED); asking first saves a round trip.
-    document.getElementById("invitationsBlock").hidden = false;
-    document.getElementById("invitationsBlock").scrollIntoView({ behavior:"smooth", block:"center" });
-    chatLuma(tSafe("company_phase3_inv_dates_needed","Enter the response deadline, project start date and delivery deadline (Invitations & completion) before Auto Assign."));
+  const reason = autoAssignBlockReason();
+  if (reason){
+    // The backend enforces the same rules (match.php); explaining first saves a round trip.
+    document.getElementById("timelineBlock").scrollIntoView({ behavior:"smooth", block:"center" });
+    chatLuma(reason);
     return;
   }
   chatSys(tSafe("company_phase3_chat_auto_assigning","Auto-assigning students…"));
-  const r = await postJson("phase3/match.php", Object.assign({ project_id: LAST_PROJECT_ID }, dates));
-  if(!r.ok){ chatLuma(tFmt("company_phase3_chat_match_failed", { err: (r.json.error || r.status), msgSuffix: (r.json.message ? " — " + r.json.message : "") })); await loadProjectInvitations(); return; }
+  const r = await postJson("phase3/match.php", { project_id: LAST_PROJECT_ID });
+  if(!r.ok){
+    const why = r.json.reason ? tlReasonText(r.json.reason, r.json.message) : (r.json.message || "");
+    chatLuma(tFmt("company_phase3_chat_match_failed", { err: (r.json.error || r.status), msgSuffix: (why ? " — " + why : "") }));
+    await loadProjectTimeline();
+    await loadProjectInvitations();
+    return;
+  }
   if (r.json.project_id) setProjectId(r.json.project_id);
   const sent = Number(r.json.invitations_created || 0);
   const unfilled = Array.isArray(r.json.unfilled_roles) ? r.json.unfilled_roles.length : 0;
@@ -1852,13 +2103,6 @@ async function loadProjectInvitations(){
   const btn = document.getElementById("btnCompleteProject");
   if (!list || !r.ok){ if (list) list.innerHTML = ""; return; }
   const invs = r.json.invitations || [];
-  if (invs.length){
-    const first = invs[0];
-    const rd = document.getElementById("invResponseDeadline");
-    if (!rd.value && first.response_deadline) rd.value = String(first.response_deadline).replace(" ", "T").slice(0, 16);
-    const sd = document.getElementById("invStartDate"); if (!sd.value && first.start_date) sd.value = first.start_date;
-    const dd = document.getElementById("invDeliveryDeadline"); if (!dd.value && first.delivery_deadline) dd.value = first.delivery_deadline;
-  }
   list.innerHTML = invs.length ? invs.map(i => `
     <div class="inv-row">
       <div><b>${escHtml(i.student_name || ("#" + i.student_id))}</b><div class="m">${escHtml(i.role_name || "")}</div></div>
@@ -2122,6 +2366,7 @@ function reviewMsg(t, ok){ const el=document.getElementById("reviewMsg"); if(!el
 function updateApprovalLabel(project){
   document.getElementById("approvalStatusLabel").textContent =
     project.approved ? ("APPROVED at " + project.approved_at) : ("NOT APPROVED (status=" + project.status + ")");
+  SPEC_APPROVED = !!project.approved; renderAutoAssignGate();
 }
 async function refreshApprovalStatus(){
   if (!LAST_PROJECT_ID) return;
@@ -2164,6 +2409,7 @@ document.getElementById("btnApproveSpec").addEventListener("click", async ()=>{
   const r = await postJson("phase3/project_approve.php", { project_id: LAST_PROJECT_ID });
   if(!r.ok){ reviewMsg("Approve failed: " + (r.json.error || r.status) + (r.json.message ? " — " + r.json.message : ""), false); return; }
   document.getElementById("approvalStatusLabel").textContent = "APPROVED (status=" + r.json.status + ")";
+  SPEC_APPROVED = true; renderAutoAssignGate();
   reviewMsg("Approved — Auto Assign Students is now unlocked.", true);
   chatSys(tSafe("company_phase3_chat_spec_approved","Specification approved — Auto Assign unlocked."));
 });

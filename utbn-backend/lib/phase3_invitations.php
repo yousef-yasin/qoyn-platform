@@ -61,7 +61,7 @@ function qoyne_inv_validate_dates($response, $start, $delivery, ?DateTimeImmutab
   $start = trim((string)$start);
   $delivery = trim((string)$delivery);
   if ($response === "" || $start === "" || $delivery === "") {
-    return ["ok" => false, "error" => "DATES_REQUIRED",
+    return ["ok" => false, "error" => "DATES_REQUIRED", "reason" => "DATES_REQUIRED",
             "message" => "Enter the response deadline, the project start date and the delivery deadline."];
   }
   $r = null;
@@ -72,16 +72,16 @@ function qoyne_inv_validate_dates($response, $start, $delivery, ?DateTimeImmutab
   $s = DateTimeImmutable::createFromFormat("!Y-m-d", $start);
   $e = DateTimeImmutable::createFromFormat("!Y-m-d", $delivery);
   if (!$r || !$s || $s->format("Y-m-d") !== $start || !$e || $e->format("Y-m-d") !== $delivery) {
-    return ["ok" => false, "error" => "INVALID_DATES", "message" => "One of the dates is not a valid date."];
+    return ["ok" => false, "error" => "INVALID_DATES", "reason" => "DATE_FORMAT", "message" => "One of the dates is not a valid date."];
   }
   if ($r <= $now) {
-    return ["ok" => false, "error" => "INVALID_DATES", "message" => "The response deadline must be in the future."];
+    return ["ok" => false, "error" => "INVALID_DATES", "reason" => "DEADLINE_PAST", "message" => "The response deadline must be in the future."];
   }
   if ($s < $r->setTime(0, 0)) {
-    return ["ok" => false, "error" => "INVALID_DATES", "message" => "The project cannot start before the response deadline."];
+    return ["ok" => false, "error" => "INVALID_DATES", "reason" => "START_BEFORE_DEADLINE", "message" => "The project cannot start before the response deadline."];
   }
   if ($e <= $s) {
-    return ["ok" => false, "error" => "INVALID_DATES", "message" => "The delivery deadline must be after the project start date."];
+    return ["ok" => false, "error" => "INVALID_DATES", "reason" => "END_NOT_AFTER_START", "message" => "The delivery deadline must be after the project start date."];
   }
   return ["ok" => true, "response_deadline" => $r->format("Y-m-d H:i:s"),
           "start_date" => $s->format("Y-m-d"), "delivery_deadline" => $e->format("Y-m-d")];
@@ -746,6 +746,104 @@ function qoyne_project_complete(mysqli $conn, int $projectId, int $companyId, in
       return [500, ["ok" => false, "error" => "COMPLETE_FAILED"]];
     }
     return [200, ["ok" => true, "project_id" => $projectId, "team_id" => $teamId, "released_students" => $members]];
+  } finally {
+    if ($lock === "acquired") phase3_project_unlock($conn, $projectId);
+  }
+}
+
+/* ------------------------------------------------------------------ project timeline (Phase 3.12) */
+
+/**
+ * The timeline the company saved on the project (db/migrations/
+ * 2026_phase3_12_project_timeline.sql). Auto Assign copies it onto every
+ * invitation it creates. Values are returned exactly as stored (platform
+ * time, no conversion): response_deadline "Y-m-d H:i:s", dates "Y-m-d".
+ */
+function qoyne_project_timeline_get(mysqli $conn, int $projectId): ?array {
+  $st = $conn->prepare("SELECT invitation_response_deadline, timeline_start_date, timeline_end_date, timeline_updated_at
+                        FROM partner_phase3_projects WHERE id=? LIMIT 1");
+  if (!$st) return null;
+  $st->bind_param("i", $projectId);
+  $st->execute();
+  $row = $st->get_result()->fetch_assoc();
+  $st->close();
+  if (!$row) return null;
+  $out = [
+    "response_deadline" => $row["invitation_response_deadline"],
+    "start_date" => $row["timeline_start_date"],
+    "end_date" => $row["timeline_end_date"],
+    "updated_at" => $row["timeline_updated_at"],
+  ];
+  $out["complete"] = $out["response_deadline"] !== null && $out["start_date"] !== null && $out["end_date"] !== null;
+  return $out;
+}
+
+/**
+ * Why the timeline cannot be changed right now, or null when it can. The same
+ * lifecycle rule Auto Assign uses for a re-run (api/phase3/match.php,
+ * phase3_invitation_rerun_refusal): invitations already sent carry their own
+ * copy of the dates, so the timeline is frozen while any of them is accepted
+ * or still awaiting a response, and once the team has started (members exist).
+ * It is editable again when every invitation was declined or has expired.
+ */
+function qoyne_project_timeline_lock_reason(mysqli $conn, int $projectId): ?array {
+  $q = $conn->prepare("
+    SELECT
+      (SELECT COUNT(*) FROM phase3_invitations WHERE project_id=? AND status='ACCEPTED') AS accepted,
+      (SELECT COUNT(*) FROM phase3_invitations WHERE project_id=? AND status='PENDING' AND response_deadline >= NOW()) AS pending,
+      (SELECT COUNT(*) FROM phase3_team_members WHERE project_id=? AND member_status IN ('ACTIVE','COMPLETED')) AS members
+  ");
+  if (!$q) {
+    return ["reason" => "CHECK_FAILED", "message" => "The project's invitations could not be checked, so the timeline was not changed."];
+  }
+  $q->bind_param("iii", $projectId, $projectId, $projectId);
+  $q->execute();
+  $r = $q->get_result()->fetch_assoc();
+  $q->close();
+  if ((int)$r["accepted"] > 0 || (int)$r["members"] > 0) {
+    return ["reason" => "PROJECT_STARTED",
+            "message" => "The timeline cannot be changed: students have already joined this project."];
+  }
+  if ((int)$r["pending"] > 0) {
+    return ["reason" => "INVITATIONS_AWAITING_RESPONSE",
+            "message" => "The timeline cannot be changed while invitations are awaiting the students' responses."];
+  }
+  return null;
+}
+
+/**
+ * Validates (qoyne_inv_validate_dates) and saves the project timeline.
+ * The caller has checked that the company owns the project.
+ * Returns [http_code, body].
+ */
+function qoyne_project_timeline_save(mysqli $conn, int $projectId, int $companyId, $response, $start, $end): array {
+  $v = qoyne_inv_validate_dates($response, $start, $end);
+  if (!$v["ok"]) {
+    return [400, ["ok" => false, "error" => $v["error"], "reason" => $v["reason"], "message" => $v["message"]]];
+  }
+  $lock = phase3_project_lock($conn, $projectId);
+  if ($lock === false) return phase3_project_busy_refusal("Saving the project timeline");
+  try {
+    $locked = qoyne_project_timeline_lock_reason($conn, $projectId);
+    if ($locked) {
+      $code = $locked["reason"] === "CHECK_FAILED" ? 500 : 409;
+      return [$code, ["ok" => false, "error" => "TIMELINE_LOCKED", "reason" => $locked["reason"], "message" => $locked["message"]]];
+    }
+    $up = $conn->prepare("UPDATE partner_phase3_projects
+                          SET invitation_response_deadline=?, timeline_start_date=?, timeline_end_date=?, timeline_updated_at=NOW()
+                          WHERE id=? AND company_id=?");
+    if (!$up) return [500, ["ok" => false, "error" => "SAVE_FAILED"]];
+    $up->bind_param("sssii", $v["response_deadline"], $v["start_date"], $v["delivery_deadline"], $projectId, $companyId);
+    $ok = $up->execute();
+    $up->close();
+    $saved = $ok ? qoyne_project_timeline_get($conn, $projectId) : null;
+    // Identical values saved again within the same second change no row, so
+    // the stored values are compared instead of the affected-row count.
+    if (!$saved || $saved["response_deadline"] !== $v["response_deadline"]
+        || $saved["start_date"] !== $v["start_date"] || $saved["end_date"] !== $v["delivery_deadline"]) {
+      return [500, ["ok" => false, "error" => "SAVE_FAILED"]];
+    }
+    return [200, ["ok" => true, "timeline" => $saved]];
   } finally {
     if ($lock === "acquired") phase3_project_unlock($conn, $projectId);
   }

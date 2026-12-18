@@ -237,15 +237,33 @@ function phase3_invitation_rerun_refusal(mysqli $conn, int $project_id, bool $co
 $invRefusal = phase3_invitation_rerun_refusal($conn, $project_id, false);
 if ($invRefusal) json_out($invRefusal[1], $invRefusal[0]);
 
-// Phase 3.11: Auto Assign sends invitations; the company enters the response
-// deadline, the project start date and the delivery deadline (never guessed).
-$inviteDates = qoyne_inv_validate_dates(
-    $_POST["response_deadline"] ?? "",
-    $_POST["start_date"] ?? "",
-    $_POST["delivery_deadline"] ?? ""
-);
+// Phase 3.11/3.12: Auto Assign sends invitations with the timeline the company
+// saved on the project (api/phase3/project_timeline.php) -- never guessed.
+// A caller that still posts the three dates gets them validated and saved
+// through the same function first, so the project timeline stays the only
+// source of the dates.
+function phase3_match_invite_dates(mysqli $conn, int $project_id): array {
+    $tl = qoyne_project_timeline_get($conn, $project_id) ?? [];
+    $v = qoyne_inv_validate_dates($tl["response_deadline"] ?? "", $tl["start_date"] ?? "", $tl["end_date"] ?? "");
+    if (!$v["ok"]) {
+        $v["message"] .= ($v["reason"] === "DATES_REQUIRED")
+            ? " Save the project timeline before Auto Assign."
+            : " Update the project timeline before Auto Assign.";
+    }
+    return $v;
+}
+$postedDates = trim((string)($_POST["response_deadline"] ?? "")) !== ""
+    || trim((string)($_POST["start_date"] ?? "")) !== ""
+    || trim((string)($_POST["delivery_deadline"] ?? "")) !== "";
+if ($postedDates) {
+    [$tlCode, $tlBody] = qoyne_project_timeline_save($conn, $project_id, $company_id_auth,
+        $_POST["response_deadline"] ?? "", $_POST["start_date"] ?? "", $_POST["delivery_deadline"] ?? "");
+    if ($tlCode !== 200) json_out($tlBody, $tlCode);
+}
+$inviteDates = phase3_match_invite_dates($conn, $project_id);
 if (!$inviteDates["ok"]) {
-    json_out(["ok" => false, "error" => $inviteDates["error"], "message" => $inviteDates["message"]], 400);
+    json_out(["ok" => false, "error" => $inviteDates["error"], "reason" => $inviteDates["reason"],
+              "message" => $inviteDates["message"]], 400);
 }
 
 /*
@@ -574,6 +592,13 @@ if ($protectedWork["protected"]) {
 qoyne_inv_expire_due($conn, null, $project_id);
 $invRefusal = phase3_invitation_rerun_refusal($conn, $project_id, true);
 if ($invRefusal) json_out($invRefusal[1], $invRefusal[0]);
+// Phase 3.12: the dates sent are the saved timeline as it is now (it may have
+// been updated, or the response deadline may have passed, during the AI call).
+$inviteDates = phase3_match_invite_dates($conn, $project_id);
+if (!$inviteDates["ok"]) {
+    json_out(["ok" => false, "error" => $inviteDates["error"], "reason" => $inviteDates["reason"],
+              "message" => $inviteDates["message"] . " Nothing was changed."], 400);
+}
 $delMsgs = $conn->prepare("
     DELETE cm
     FROM chat_messages cm

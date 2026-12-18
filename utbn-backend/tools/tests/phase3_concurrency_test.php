@@ -73,6 +73,12 @@ foreach (array_column($admin->query("SELECT TABLE_NAME FROM information_schema.T
 $conn = new mysqli($creds["host"], $creds["user"], $creds["pass"], $testDb, $creds["port"]);
 $conn->set_charset("utf8mb4");
 $q = function (string $sql) use ($conn) { if (!$conn->query($sql)) { fwrite(STDERR, "fixture failed: {$conn->error}\n{$sql}\n"); exit(2); } };
+// Phase 3.11 + 3.12 schema (both re-runnable), whatever the source database already has.
+foreach (["2026_phase3_11_invitations_notifications.sql", "2026_phase3_12_project_timeline.sql"] as $mig) {
+  $okMig = $conn->multi_query((string)file_get_contents(__DIR__ . "/../../db/migrations/{$mig}"));
+  while ($conn->more_results() && $conn->next_result()) { /* drain */ }
+  if (!$okMig || $conn->errno) { fwrite(STDERR, "migration {$mig} failed: {$conn->error}\n"); exit(2); }
+}
 // A second connection = "another request" holding / probing locks.
 $other = new mysqli($creds["host"], $creds["user"], $creds["pass"], $testDb, $creds["port"]);
 

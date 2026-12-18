@@ -8,6 +8,7 @@
  *   - NEVER writes to the real database. Creates a throwaway database
  *     (PHASE3_INV_TEST_DB, default utbn_db_invitations_test), copies only table
  *     STRUCTURES, applies db/migrations/2026_phase3_11_invitations_notifications.sql
+ *     and 2026_phase3_12_project_timeline.sql
  *     to it, uses synthetic rows only, and drops it at the end. Refuses to run
  *     if that database already exists.
  *   - Endpoints run in child processes whose DB credentials are replaced
@@ -78,6 +79,10 @@ check("migration applies cleanly", $okMig && $conn->errno === 0, $conn->error);
 $okMig2 = $conn->multi_query($migration);
 while ($conn->more_results() && $conn->next_result()) { /* drain */ }
 check("migration is re-runnable", $okMig2 && $conn->errno === 0, $conn->error);
+// Phase 3.12: Auto Assign reads the project timeline columns (match.php).
+$okMig3 = $conn->multi_query(file_get_contents("{$ROOT}/db/migrations/2026_phase3_12_project_timeline.sql"));
+while ($conn->more_results() && $conn->next_result()) { /* drain */ }
+check("Phase 3.12 timeline migration applies", $okMig3 && $conn->errno === 0, $conn->error);
 
 require_once "{$ROOT}/lib/phase3_invitations.php";
 require_once "{$ROOT}/lib/skill_fit.php";
