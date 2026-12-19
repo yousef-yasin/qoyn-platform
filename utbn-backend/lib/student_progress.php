@@ -100,7 +100,11 @@ function qoyne_student_progress_and_skills(mysqli $conn, array $studentIds): arr
   }
 
   $phase3Stmt = $conn->prepare("
-    SELECT student_id, COUNT(*) AS total, SUM(decision = 'PASS') AS passed
+    SELECT student_id,
+           -- Phase 3.13: counted per task, so a resubmission after NEEDS_FIX
+           -- is not a second task.
+           COUNT(DISTINCT task_id) AS total,
+           COUNT(DISTINCT CASE WHEN decision = 'PASS' THEN task_id END) AS passed
     FROM phase3_task_submissions
     WHERE student_id IN ($idPlaceholders)
     GROUP BY student_id

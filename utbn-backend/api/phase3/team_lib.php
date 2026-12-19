@@ -214,6 +214,9 @@ function phase3_find_blocked_dependencies(mysqli $conn, int $project_id, int $te
 }
 
 function phase3_sync_team_review(mysqli $conn, int $project_id, int $team_id, int $partner_id): void {
+    // Phase 3.13: one review per (task, student) -- the newest REVIEWED
+    // submission. A superseded NEEDS_FIX attempt stops counting once its
+    // resubmission is reviewed; until then it is still the latest review.
     $sql = "
         SELECT
           AVG(COALESCE(s.score,0)) AS avg_score,
@@ -221,6 +224,15 @@ function phase3_sync_team_review(mysqli $conn, int $project_id, int $team_id, in
           COUNT(*) AS reviewed_count
         FROM phase3_task_submissions s
         WHERE s.project_id=? AND s.team_id=? AND s.partner_reviewed_at IS NOT NULL
+          AND NOT EXISTS (
+            SELECT 1 FROM phase3_task_submissions newer
+            WHERE newer.project_id = s.project_id
+              AND newer.task_id = s.task_id
+              AND newer.student_id = s.student_id
+              AND newer.partner_reviewed_at IS NOT NULL
+              AND (newer.submitted_at > s.submitted_at
+                   OR (newer.submitted_at = s.submitted_at AND newer.id > s.id))
+          )
     ";
     $st = $conn->prepare($sql);
     $st->bind_param("ii", $project_id, $team_id);
@@ -511,7 +523,17 @@ function phase3_protected_work_refusal(array $found, string $action): array {
 | function shared between task_submit.php and the rest of Phase 3.
 |--------------------------------------------------------------------------
 */
+/*
+| Phase 3.13: an assignment counts as submitted only while its LATEST
+| submission is not awaiting a fix (reviewed NEEDS_FIX). Runs after every
+| submission and every company review, in both directions:
+|   - all assigned work submitted          -> team SUBMITTED, team chat archived
+|   - a NEEDS_FIX review reopened the work -> SUBMITTED team back to ACTIVE,
+|     team chat un-archived so the team can coordinate the fix.
+| COMPLETED teams are never touched (both UPDATEs are status-guarded).
+*/
 function phase3_archive_team_chat_if_completed(mysqli $conn, int $project_id, int $team_id): void {
+  $latest = phase3_latest_submission_sql("s");
   $sql = "
     SELECT
       COUNT(*) AS total_assignments,
@@ -523,6 +545,8 @@ function phase3_archive_team_chat_if_completed(mysqli $conn, int $project_id, in
             WHERE s.project_id = a.project_id
               AND s.task_id = a.task_id
               AND s.student_id = a.student_id
+              AND {$latest}
+              AND NOT (UPPER(s.decision) = 'NEEDS_FIX' AND s.partner_reviewed_at IS NOT NULL)
           ) THEN 1 ELSE 0
         END
       ) AS submitted_count
@@ -547,8 +571,15 @@ function phase3_archive_team_chat_if_completed(mysqli $conn, int $project_id, in
   $total = (int)($row["total_assignments"] ?? 0);
   $submitted = (int)($row["submitted_count"] ?? 0);
 
-  if ($total <= 0 || $submitted < $total) {
-    return; // not every assigned task has a submission yet -- team stays ACTIVE
+  if ($total <= 0) {
+    return;
+  }
+  if ($submitted < $total) {
+    // Not every assigned task has a current submission. Normally the team is
+    // simply still ACTIVE; if it was SUBMITTED, a NEEDS_FIX review has just
+    // reopened work, so the team goes back to ACTIVE and its chat reopens.
+    phase3_reopen_submitted_team($conn, $project_id, $team_id);
+    return;
   }
 
   $conn->begin_transaction();
@@ -586,6 +617,37 @@ function phase3_archive_team_chat_if_completed(mysqli $conn, int $project_id, in
     $upTeam->execute();
     $upTeam->close();
 
+    $conn->commit();
+  } catch (Throwable $e) {
+    $conn->rollback();
+  }
+}
+
+/** Phase 3.13: SUBMITTED team -> ACTIVE, team chat un-archived. No-op for any other status. */
+function phase3_reopen_submitted_team(mysqli $conn, int $project_id, int $team_id): void {
+  $conn->begin_transaction();
+  try {
+    $upTeam = $conn->prepare("UPDATE phase3_teams SET status='ACTIVE' WHERE id=? AND project_id=? AND status='SUBMITTED'");
+    if (!$upTeam) throw new Exception($conn->error);
+    $upTeam->bind_param("ii", $team_id, $project_id);
+    $upTeam->execute();
+    $reopened = $upTeam->affected_rows === 1;
+    $upTeam->close();
+
+    if ($reopened) {
+      $up = $conn->prepare("
+        UPDATE chat_threads
+        SET is_archived=0
+        WHERE phase_source='phase3'
+          AND phase3_project_id=?
+          AND team_id=?
+          AND is_team_chat=1
+      ");
+      if (!$up) throw new Exception($conn->error);
+      $up->bind_param("ii", $project_id, $team_id);
+      $up->execute();
+      $up->close();
+    }
     $conn->commit();
   } catch (Throwable $e) {
     $conn->rollback();
@@ -670,24 +732,52 @@ function phase3_record_task_submission_locked(
     string $notes,
     string $source
 ): array {
+    // Phase 3.13 (NEEDS_FIX resubmission): a task may be submitted again only
+    // when the company reviewed its LATEST submission as NEEDS_FIX. The
+    // resubmission is a new row; earlier rows (and their reviews) stay as
+    // history, and every reader uses the latest row ("latest submission
+    // wins", same ORDER BY as partner_review_save.php / my_tasks.php).
+    // PASS and FAIL stay final; an unreviewed submission cannot be replaced.
     $chkSub = $conn->prepare("
-        SELECT id
+        SELECT id, decision, partner_reviewed_at
         FROM phase3_task_submissions
-        WHERE project_id=? AND team_id=? AND task_id=? AND student_id=?
+        WHERE project_id=? AND task_id=? AND student_id=?
+        ORDER BY submitted_at DESC, id DESC
         LIMIT 1
     ");
     if (!$chkSub) return ["ok" => false, "error" => "PREPARE_FAILED"];
-    $chkSub->bind_param("iiii", $project_id, $team_id, $task_id, $student_id);
+    $chkSub->bind_param("iii", $project_id, $task_id, $student_id);
     $chkSub->execute();
-    $existingSubmission = $chkSub->get_result()->fetch_assoc();
+    $latestSubmission = $chkSub->get_result()->fetch_assoc();
     $chkSub->close();
 
-    if ($existingSubmission) {
-        return ["ok" => false, "error" => "TASK_ALREADY_SUBMITTED", "project_id" => $project_id, "team_id" => $team_id];
+    $resubmissionOf = null;
+    if ($latestSubmission) {
+        if (!phase3_submission_needs_fix($latestSubmission)) {
+            return ["ok" => false, "error" => "TASK_ALREADY_SUBMITTED", "project_id" => $project_id, "team_id" => $team_id];
+        }
+        // A merged PR's webhook can be redelivered by GitHub: the same PR URL
+        // must never count as a fix for the review it already received.
+        if ($source === "GITHUB_PR_MERGE" && $repo_url !== "") {
+            $dup = $conn->prepare("
+                SELECT 1 FROM phase3_task_submissions
+                WHERE project_id=? AND task_id=? AND student_id=? AND repo_url=?
+                LIMIT 1
+            ");
+            if (!$dup) return ["ok" => false, "error" => "PREPARE_FAILED"];
+            $dup->bind_param("iiis", $project_id, $task_id, $student_id, $repo_url);
+            $dup->execute();
+            $seen = (bool)$dup->get_result()->fetch_assoc();
+            $dup->close();
+            if ($seen) {
+                return ["ok" => false, "error" => "TASK_ALREADY_SUBMITTED", "project_id" => $project_id, "team_id" => $team_id];
+            }
+        }
+        $resubmissionOf = (int)$latestSubmission["id"];
     }
 
     $submitted_at = date("Y-m-d H:i:s");
-    $evidence_json = json_encode([
+    $evidence = [
         "review_mode" => "COMPANY",
         "team_id" => $team_id,
         "zip_path" => $zip_path,
@@ -695,7 +785,9 @@ function phase3_record_task_submission_locked(
         "task_code" => $task_code,
         "role_name" => $role_name,
         "source" => $source,
-    ], JSON_UNESCAPED_UNICODE);
+    ];
+    if ($resubmissionOf !== null) $evidence["resubmission_of"] = $resubmissionOf;
+    $evidence_json = json_encode($evidence, JSON_UNESCAPED_UNICODE);
     $grade_json = json_encode([
         "review_mode" => "COMPANY",
         "team_id" => $team_id,
@@ -774,7 +866,32 @@ function phase3_record_task_submission_locked(
     require_once __DIR__ . "/../../lib/phase3_grade_pipeline.php";
     qoyne_trigger_phase3_grade_worker();
 
-    return ["ok" => true, "project_id" => $project_id, "team_id" => $team_id];
+    return ["ok" => true, "project_id" => $project_id, "team_id" => $team_id, "resubmission" => $resubmissionOf !== null];
+}
+
+/**
+ * Phase 3.13: true when this submission row was reviewed by the company as
+ * NEEDS_FIX, i.e. the student is expected to submit the task again.
+ */
+function phase3_submission_needs_fix(array $submission): bool {
+    return strtoupper(trim((string)($submission["decision"] ?? ""))) === "NEEDS_FIX"
+        && !empty($submission["partner_reviewed_at"]);
+}
+
+/**
+ * Phase 3.13: SQL condition, true when submission row $alias is the latest
+ * one for its (project, task, student) -- the same order every "latest
+ * submission wins" reader uses (submitted_at, then id).
+ */
+function phase3_latest_submission_sql(string $alias = "s"): string {
+    return "NOT EXISTS (
+        SELECT 1 FROM phase3_task_submissions newer
+        WHERE newer.project_id = {$alias}.project_id
+          AND newer.task_id = {$alias}.task_id
+          AND newer.student_id = {$alias}.student_id
+          AND (newer.submitted_at > {$alias}.submitted_at
+               OR (newer.submitted_at = {$alias}.submitted_at AND newer.id > {$alias}.id))
+    )";
 }
 
 /**

@@ -1,6 +1,7 @@
 <?php
 
 require_once __DIR__ . "/../_phase3_bootstrap.php";
+require_once __DIR__ . "/team_lib.php";
 
 require_partner();
 $company_id = require_partner_company_id(); // Phase 3.3 (D1, APPROVED)
@@ -44,6 +45,7 @@ if (!$team) {
   json_out(["ok" => false, "error" => "TEAM_NOT_FOUND"], 404);
 }
 
+$latestSub = phase3_latest_submission_sql("s");
 $sumQ = $conn->prepare("
   SELECT
     ROUND(AVG(CASE
@@ -82,6 +84,7 @@ $sumQ = $conn->prepare("
     END AS final_decision
   FROM phase3_task_submissions s
   WHERE s.team_id=?
+    AND {$latestSub} -- Phase 3.13: latest submission per (task, student) only
 ");
 if (!$sumQ) {
   json_out(["ok" => false, "error" => "PREPARE_FAILED"], 500);

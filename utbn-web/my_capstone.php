@@ -1452,6 +1452,45 @@ function buildTaskNodes(t, taskIndex, requirements){
   //   1) no submission row at all      -> submit form, "No submission yet"
   //   2) submission row, no review yet -> real submission, "Awaiting Review"
   //   3) submission row + real review  -> real submission + real decision/score/rating
+  // Phase 3.13: the submit form, shared by the first submission and by a
+  // resubmission after the company reviewed the task as NEEDS_FIX (only one
+  // of the two is ever rendered per task, so the element ids stay unique).
+  const submitFormHtml = (enabled, buttonLabel) => `
+        <div class="phase-submit">
+          <div class="field">
+            <label for="repo_${taskId}">${esc(__t("repo_url_optional", "Repo URL (optional)"))}</label>
+            <input type="text" placeholder="${esc(__t("repo_url_optional", "Repo URL (optional)"))}" id="repo_${taskId}" ${enabled ? "" : "disabled"}/>
+          </div>
+
+          <div class="field">
+            <label for="zip_${taskId}">${esc(__t("zip_file", "ZIP File"))}</label>
+            <input type="file" id="zip_${taskId}" ${enabled ? "" : "disabled"}/>
+            <div class="muted small submit-note">${esc(__t("phase3_zip_note", "Preferably a ZIP containing your part files + a small README."))}</div>
+          </div>
+
+          <div class="field">
+            <label for="notes_${taskId}">${esc(__t("comment_optional", "Comment / note for reviewer or company (optional)"))}</label>
+            <textarea rows="3" placeholder="${esc(__t("comment_optional", "Comment / note for reviewer or company (optional)"))}" id="notes_${taskId}" ${enabled ? "" : "disabled"}></textarea>
+          </div>
+
+          <div class="row">
+            ${enabled
+              ? `<button class="btn primary" type="button" onclick="submitTask(${taskId})">${esc(buttonLabel)}</button>`
+              : `<span class="muted">${esc(__t("cannot_resubmit_now", "You cannot resubmit now."))}</span>`
+            }
+            <span class="muted" id="msg_${taskId}"></span>
+          </div>
+
+          ${enabled && t.github_account ? `
+          <div class="row" style="margin-top:8px">
+            <button class="btn ghost" type="button" onclick="submitTaskViaGithub(${taskId})">🐙 ${esc(__t("phase3_submit_via_github", "Submit via GitHub"))}${t.github_pr ? ` (PR #${esc(t.github_pr.pr_number)})` : ``}</button>
+            <span class="muted" id="githubMsg_${taskId}"></span>
+          </div>
+          ` : ``}
+
+          <div id="ai_${taskId}" style="margin-top:10px"></div>
+        </div>`;
+
   if (!submitted) {
     const submitNum = nodes.length + 1;
     nodes.push({
@@ -1463,40 +1502,7 @@ function buildTaskNodes(t, taskIndex, requirements){
         <div class="status-box small">
           <b>${esc(__t("status", "Status"))}:</b> ${esc(__t("phase3_no_submission_yet", "No submission yet"))}
         </div>
-        <div class="phase-submit">
-          <div class="field">
-            <label for="repo_${taskId}">${esc(__t("repo_url_optional", "Repo URL (optional)"))}</label>
-            <input type="text" placeholder="${esc(__t("repo_url_optional", "Repo URL (optional)"))}" id="repo_${taskId}" ${canSubmit ? "" : "disabled"}/>
-          </div>
-
-          <div class="field">
-            <label for="zip_${taskId}">${esc(__t("zip_file", "ZIP File"))}</label>
-            <input type="file" id="zip_${taskId}" ${canSubmit ? "" : "disabled"}/>
-            <div class="muted small submit-note">${esc(__t("phase3_zip_note", "Preferably a ZIP containing your part files + a small README."))}</div>
-          </div>
-
-          <div class="field">
-            <label for="notes_${taskId}">${esc(__t("comment_optional", "Comment / note for reviewer or company (optional)"))}</label>
-            <textarea rows="3" placeholder="${esc(__t("comment_optional", "Comment / note for reviewer or company (optional)"))}" id="notes_${taskId}" ${canSubmit ? "" : "disabled"}></textarea>
-          </div>
-
-          <div class="row">
-            ${canSubmit
-              ? `<button class="btn primary" type="button" onclick="submitTask(${taskId})">${esc(__t("submit_task", "Submit Task"))}</button>`
-              : `<span class="muted">${esc(__t("cannot_resubmit_now", "You cannot resubmit now."))}</span>`
-            }
-            <span class="muted" id="msg_${taskId}"></span>
-          </div>
-
-          ${canSubmit && t.github_account ? `
-          <div class="row" style="margin-top:8px">
-            <button class="btn ghost" type="button" onclick="submitTaskViaGithub(${taskId})">🐙 ${esc(__t("phase3_submit_via_github", "Submit via GitHub"))}${t.github_pr ? ` (PR #${esc(t.github_pr.pr_number)})` : ``}</button>
-            <span class="muted" id="githubMsg_${taskId}"></span>
-          </div>
-          ` : ``}
-
-          <div id="ai_${taskId}" style="margin-top:10px"></div>
-        </div>
+        ${submitFormHtml(canSubmit, __t("submit_task", "Submit Task"))}
       `
     });
   } else {
@@ -1550,6 +1556,25 @@ function buildTaskNodes(t, taskIndex, requirements){
         </div>
       `
     });
+
+    // Phase 3.13: the company reviewed the latest submission as NEEDS_FIX,
+    // so the task is open again (the backend enforces the same rule).
+    const needsFix = hasDecision && String(t.decision).trim().toUpperCase() === "NEEDS_FIX" && !!t.partner_reviewed_at;
+    if (needsFix) {
+      const resubmitNum = nodes.length + 1;
+      nodes.push({
+        tab: esc(__t("phase3_resubmit_short", "Resubmit")).slice(0, 22),
+        icon: "🔁",
+        title: `${resubmitNum} ${esc(__t("phase3_needs_fix_title", "Changes Requested"))}`,
+        extraClass: "phase-submit-node",
+        body: `
+          <div class="status-box small">
+            <b>${esc(__t("status", "Status"))}:</b> ${esc(__t("phase3_needs_fix_caption", "The company asked for changes. Fix your work and submit it again; your earlier submission and its review stay on record."))}
+          </div>
+          ${submitFormHtml(true, __t("phase3_resubmit_task", "Resubmit Task"))}
+        `
+      });
+    }
   }
 
   return nodes;

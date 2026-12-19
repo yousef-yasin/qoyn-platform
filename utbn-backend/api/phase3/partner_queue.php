@@ -48,6 +48,9 @@ LEFT JOIN phase3_partner_reviews r
   ON r.project_id=s.project_id
  AND r.task_id=s.task_id
  AND r.student_id=s.student_id
+ -- Phase 3.13: the review row holds the newest review; a resubmission
+ -- after NEEDS_FIX is unreviewed until the company reviews it again.
+ AND s.partner_reviewed_at IS NOT NULL
 WHERE p.company_id=?
 ";
 

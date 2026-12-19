@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . "/../_phase3_bootstrap.php";
+require_once __DIR__ . "/team_lib.php";
 
 require_partner();
 $company_id = require_partner_company_id(); // Phase 3.3 (D1, APPROVED)
@@ -34,6 +35,7 @@ if ((int)$task["company_id"] !== $company_id) {
   json_out(["ok"=>false,"error"=>"NOT_YOUR_TASK"], 403);
 }
 
+$latestSub = phase3_latest_submission_sql("s");
 $sq = $conn->prepare("
   SELECT
     s.id AS submission_id,
@@ -58,7 +60,10 @@ $sq = $conn->prepare("
     ON r.project_id = s.project_id
    AND r.task_id = s.task_id
    AND r.student_id = s.student_id
-  WHERE s.task_id=?
+   AND s.partner_reviewed_at IS NOT NULL
+  -- Phase 3.13: one row per student -- the latest submission (earlier
+  -- NEEDS_FIX attempts are history, not separate candidates).
+  WHERE s.task_id=? AND {$latestSub}
   ORDER BY
     COALESCE(s.partner_rating, -1) DESC,
     COALESCE(s.score, -1) DESC,

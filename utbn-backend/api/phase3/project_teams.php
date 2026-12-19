@@ -1,6 +1,7 @@
 <?php
 
 require_once __DIR__ . "/../_phase3_bootstrap.php";
+require_once __DIR__ . "/team_lib.php";
 
 require_partner();
 $company_id = require_partner_company_id(); // Phase 3.3 (D1, APPROVED)
@@ -48,6 +49,7 @@ if (!$project) {
 | هات التيمات الخاصة بالمشروع
 |--------------------------------------------------------------------------
 */
+$latestSub = phase3_latest_submission_sql("s");
 $sql = "
   SELECT
     t.id AS team_id,
@@ -100,6 +102,7 @@ $sql = "
   LEFT JOIN phase3_task_submissions s
     ON s.team_id = t.id
    AND s.project_id = t.project_id
+   AND {$latestSub} -- Phase 3.13: latest submission per (task, student) only
   WHERE t.project_id=?
   GROUP BY
     t.id, t.team_no, t.team_name, t.required_members, t.actual_members, t.status

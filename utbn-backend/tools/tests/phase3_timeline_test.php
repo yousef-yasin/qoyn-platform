@@ -290,11 +290,13 @@ check("the student endpoint returns the same dates", ($mine["start_date"] ?? "")
       && ($mine["response_deadline"] ?? "") === "{$dl}:00", $r["out"]);
 
 $r = $post(602, $dl, $sd, $ed);
+// Captured once: recomputing it after the request can cross a minute boundary.
+$postedDl = date("Y-m-d H:i", time() + 3 * 86400);
 $r = run_child(child($MATCH, $partner, ["project_id" => 602, "csrf_token" => "tok",
-  "response_deadline" => date("Y-m-d H:i", time() + 3 * 86400), "start_date" => $sd, "delivery_deadline" => $ed], [], $ai));
+  "response_deadline" => $postedDl, "start_date" => $sd, "delivery_deadline" => $ed], [], $ai));
 $rows = $invs(602);
 check("older clients that post dates: saved on the project first, then sent", ($r["json"]["ok"] ?? false) === true
-      && $saved(602)[0] === date("Y-m-d H:i", time() + 3 * 86400) . ":00" && $rows && $rows[0]["response_deadline"] === $saved(602)[0], [$r["out"], $saved(602)]);
+      && $saved(602)[0] === "{$postedDl}:00" && $rows && $rows[0]["response_deadline"] === $saved(602)[0], [$r["out"], $saved(602)]);
 
 // ---------------------------------------------------------------- 4. lifecycle lock
 echo "\n4. Changes after invitations or execution have started\n";

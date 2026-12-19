@@ -640,13 +640,16 @@ function qoyne_project_completion_status(mysqli $conn, int $projectId): array {
     return $out;
   }
 
+  // Phase 3.13: "reviewed" is judged on the LATEST submission, so a
+  // resubmission after NEEDS_FIX must be reviewed again before completion.
+  $latest = phase3_latest_submission_sql("s");
   $st = $conn->prepare("
     SELECT a.task_id, a.task_code, a.student_id,
            (SELECT COUNT(*) FROM phase3_task_submissions s
              WHERE s.project_id=a.project_id AND s.task_id=a.task_id AND s.student_id=a.student_id) AS subs,
            (SELECT COUNT(*) FROM phase3_task_submissions s
              WHERE s.project_id=a.project_id AND s.task_id=a.task_id AND s.student_id=a.student_id
-               AND s.partner_reviewed_at IS NOT NULL) AS reviewed
+               AND s.partner_reviewed_at IS NOT NULL AND {$latest}) AS reviewed
     FROM phase3_task_assignments a
     JOIN phase3_team_members m ON m.project_id=a.project_id AND m.student_id=a.student_id
     WHERE a.project_id=? AND m.team_id=? AND m.member_status='ACTIVE'

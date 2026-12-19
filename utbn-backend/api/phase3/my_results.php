@@ -1,11 +1,13 @@
 <?php
 require_once __DIR__ . "/../_phase3_bootstrap.php";
+require_once __DIR__ . "/team_lib.php";
 
 require_student();
 $student_id = (int)($_SESSION["user_id"] ?? 0);
 
 
 
+$latestSub = phase3_latest_submission_sql("s");
 $sql = "
 SELECT
   s.id AS submission_id,
@@ -43,6 +45,9 @@ LEFT JOIN phase3_partner_reviews r
   ON r.project_id = s.project_id
  AND r.task_id    = s.task_id
  AND r.student_id = s.student_id
+ -- Phase 3.13: newest review belongs to the latest, reviewed submission only.
+ AND s.partner_reviewed_at IS NOT NULL
+ AND {$latestSub}
 WHERE s.student_id=?
 ORDER BY s.submitted_at DESC, s.id DESC
 ";

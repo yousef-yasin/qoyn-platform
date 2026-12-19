@@ -239,6 +239,10 @@ if ($upT) {
 */
 if ($team_id > 0) {
   phase3_sync_team_review($conn, $project_id, $team_id, $partner_id);
+  // Phase 3.13: a NEEDS_FIX review reopens the task for resubmission, so a
+  // SUBMITTED team goes back to ACTIVE (and back to SUBMITTED if a later
+  // review changes the decision again).
+  phase3_archive_team_chat_if_completed($conn, $project_id, $team_id);
 }
 
 // Phase 3.7 (D4/§2.11) — skill-evidence write-back, PASS only. Never
